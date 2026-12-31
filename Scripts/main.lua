@@ -1,463 +1,8 @@
 local ok, result = xpcall(function()
-local Obsidian = {} do
-    local TweenService     = game:GetService("TweenService")
-    local RunService       = game:GetService("RunService")
-    local UserInputService = game:GetService("UserInputService")
-    local CoreGui          = (gethui and gethui()) or game:GetService("CoreGui")
-
-    local Theme = {
-        bg         = Color3.fromRGB(10, 11, 14),
-        bgGlass    = Color3.fromRGB(16, 18, 24),
-        panel      = Color3.fromRGB(22, 24, 31),
-        sidebar    = Color3.fromRGB(13, 14, 18),
-        border     = Color3.fromRGB(40, 44, 56),
-        accent     = Color3.fromRGB(255, 118, 61),
-        accentDim  = Color3.fromRGB(140, 68, 38),
-        text       = Color3.fromRGB(235, 238, 245),
-        textDim    = Color3.fromRGB(150, 155, 170),
-        textMuted  = Color3.fromRGB(90, 95, 110),
-        font       = Enum.Font.GothamMedium,
-        fontBold   = Enum.Font.GothamBold,
-        fontLight  = Enum.Font.Gotham,
-    }
-    Obsidian.Theme = Theme
-
-    local function tween(inst, t, props)
-        local tw = TweenService:Create(inst,
-            TweenInfo.new(t or 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
-        tw:Play(); return tw
-    end
-    local function make(cls, props, kids)
-        local i = Instance.new(cls)
-        for k, v in pairs(props or {}) do i[k] = v end
-        for _, c in ipairs(kids or {}) do c.Parent = i end
-        return i
-    end
-    local function corner(i, r) local c = Instance.new("UICorner")
-        c.CornerRadius = UDim.new(0, r or 10) c.Parent = i return c end
-    local function stroke(i, col, th) local s = Instance.new("UIStroke")
-        s.Color = col or Theme.border s.Thickness = th or 1
-        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border s.Parent = i return s end
-    local function list(i, gap) local l = Instance.new("UIListLayout")
-        l.Padding = UDim.new(0, gap or 6) l.SortOrder = Enum.SortOrder.LayoutOrder l.Parent = i return l end
-
-    Obsidian.tween, Obsidian.make, Obsidian.corner, Obsidian.stroke, Obsidian.list =
-        tween, make, corner, stroke, list
-
-    local Window = {}; Window.__index = Window
-
-    function Obsidian.new(opts)
-        opts = opts or {}
-        local self = setmetatable({}, Window)
-
-        local title    = opts.Title or "Obsidian"
-        local subtitle = opts.Subtitle or ""
-        local W        = opts.Size and opts.Size.X or 560
-        local H        = opts.Size and opts.Size.Y or 480
-        local SIDE_W   = 132
-
-        local gui = make("ScreenGui", {
-            Name = "Obsidian_" .. title, ResetOnSpawn = false,
-            ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999,
-            Parent = CoreGui,
-        })
-        self.gui = gui
-
-        local root = make("Frame", {
-            Name = "Window", Size = UDim2.fromOffset(W, H),
-            Position = UDim2.new(0, 140, 0, 90),
-            BackgroundColor3 = Theme.bgGlass, BackgroundTransparency = 0.05,
-            BorderSizePixel = 0, ClipsDescendants = false, Parent = gui,
-        })
-        corner(root, 14); stroke(root, Theme.border, 1)
-        self.root = root
-
-        local glow = make("Frame", {
-            Size = UDim2.new(1, 10, 1, 10), Position = UDim2.new(0, -5, 0, -5),
-            BackgroundColor3 = Theme.accent, BackgroundTransparency = 0.94,
-            BorderSizePixel = 0, ZIndex = 0, Parent = root,
-        }); corner(glow, 20)
-
-        local bar = make("Frame", {
-            Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1,
-            Active = true, Parent = root, ZIndex = 4,
-        })
-        local dot = make("Frame", {
-            Size = UDim2.fromOffset(9, 9), Position = UDim2.new(0, 16, 0, 18),
-            BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Parent = bar, ZIndex = 4,
-        }); corner(dot, 5)
-        make("TextLabel", {
-            Size = UDim2.new(0, 260, 0, 20), Position = UDim2.new(0, 32, 0, 8),
-            BackgroundTransparency = 1, Text = title, TextColor3 = Theme.text,
-            Font = Theme.fontBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-            Parent = bar, ZIndex = 4,
-        })
-        make("TextLabel", {
-            Size = UDim2.new(0, 320, 0, 14), Position = UDim2.new(0, 32, 0, 23),
-            BackgroundTransparency = 1, Text = subtitle, TextColor3 = Theme.textMuted,
-            Font = Theme.fontLight, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
-            Parent = bar, ZIndex = 4,
-        })
-
-        local minBtn = make("TextButton", {
-            Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -36, 0, 8),
-            BackgroundColor3 = Theme.panel, BackgroundTransparency = 0.4, Text = "",
-            AutoButtonColor = false, Parent = bar, ZIndex = 5,
-        }); corner(minBtn, 8); stroke(minBtn, Theme.border, 1)
-        make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-            Text = "–", TextColor3 = Theme.textDim, Font = Theme.fontBold,
-            TextSize = 16, Parent = minBtn })
-
-        local sidebar = make("Frame", {
-            Size = UDim2.new(0, SIDE_W, 1, -44 - 12),
-            Position = UDim2.new(0, 12, 0, 52),
-            BackgroundColor3 = Theme.sidebar, BackgroundTransparency = 0.15,
-            BorderSizePixel = 0, Parent = root, ZIndex = 3,
-        })
-        corner(sidebar, 10); stroke(sidebar, Theme.border, 1)
-        list(sidebar, 4)
-        local sp = Instance.new("UIPadding")
-        sp.PaddingTop = UDim.new(0, 8); sp.PaddingBottom = UDim.new(0, 8)
-        sp.PaddingLeft = UDim.new(0, 6); sp.PaddingRight = UDim.new(0, 6); sp.Parent = sidebar
-
-        local contentRoot = make("Frame", {
-            Size = UDim2.new(1, -SIDE_W - 36, 1, -44 - 12),
-            Position = UDim2.new(0, SIDE_W + 24, 0, 52),
-            BackgroundTransparency = 1, Parent = root, ZIndex = 3,
-        })
-        self.contentRoot = contentRoot
-
-        -- drag with floaty inertia
-        local dragging, dragStart, startPos = false, nil, nil
-        local velocity = Vector2.new(0, 0)
-        local lastPos, lastTime = nil, 0
-        local inertiaConn
-        local FRICTION = 4.5
-
-        local function stopInertia()
-            if inertiaConn then inertiaConn:Disconnect(); inertiaConn = nil end
-        end
-
-        local function startInertia()
-            stopInertia()
-            inertiaConn = RunService.Heartbeat:Connect(function(dt)
-                if dragging then return end
-                if velocity.Magnitude < 30 then
-                    velocity = Vector2.new(0, 0); stopInertia(); return
-                end
-                local p = root.Position
-                local x = p.X.Offset + velocity.X * dt
-                local y = p.Y.Offset + velocity.Y * dt
-                root.Position = UDim2.new(p.X.Scale, x, p.Y.Scale, y)
-                velocity = velocity * math.exp(-FRICTION * dt)
-            end)
-        end
-
-        bar.InputBegan:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1
-                or i.UserInputType == Enum.UserInputType.Touch then
-                stopInertia()
-                dragging = true
-                velocity = Vector2.new(0, 0)
-                dragStart = i.Position
-                startPos = root.Position
-                lastPos = i.Position
-                lastTime = os.clock()
-            end
-        end)
-        UserInputService.InputChanged:Connect(function(i)
-            if not dragging then return end
-            if i.UserInputType ~= Enum.UserInputType.MouseMovement
-                and i.UserInputType ~= Enum.UserInputType.Touch then return end
-            local d = i.Position - dragStart
-            root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
-                startPos.Y.Scale, startPos.Y.Offset + d.Y)
-            local t = os.clock()
-            local dt = t - lastTime
-            if dt > 0.001 and lastPos then
-                local inst = (i.Position - lastPos) / dt
-                velocity = velocity * 0.4 + inst * 0.6
-            end
-            lastPos = i.Position
-            lastTime = t
-        end)
-        UserInputService.InputEnded:Connect(function(i)
-            if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1
-                or i.UserInputType == Enum.UserInputType.Touch) then
-                dragging = false
-                startInertia()
-            end
-        end)
-
-        -- minimize
-        local minimized = false
-        minBtn.MouseButton1Click:Connect(function()
-            minimized = not minimized
-            if minimized then
-                self._savedH = root.Size.Y
-                tween(root, 0.2, { Size = UDim2.new(root.Size.X.Scale, root.Size.X.Offset, 0, 44) })
-                sidebar.Visible = false; contentRoot.Visible = false
-            else
-                tween(root, 0.25, { Size = self._savedH or UDim2.fromOffset(W, H) })
-                sidebar.Visible = true; contentRoot.Visible = true
-            end
-        end)
-
-        self._tabs, self._active, self._orderByTab = {}, nil, {}
-
-        local function nextOrder(tab)
-            local n = (self._orderByTab[tab] or 0) + 1
-            self._orderByTab[tab] = n; return n
-        end
-
-        function self:Tab(name, icon)
-            local btn = make("TextButton", {
-                Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Theme.panel,
-                BackgroundTransparency = 1, Text = "", AutoButtonColor = false,
-                LayoutOrder = #self._tabs + 1, Parent = sidebar, ZIndex = 4,
-            }); corner(btn, 8)
-            local accentBar = make("Frame", {
-                Size = UDim2.new(0, 3, 0, 0), Position = UDim2.new(0, 0, 0.5, 0),
-                AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Theme.accent,
-                BorderSizePixel = 0, Parent = btn, ZIndex = 5,
-            })
-            local lbl = make("TextLabel", {
-                Size = UDim2.new(1, -18, 1, 0), Position = UDim2.new(0, 16, 0, 0),
-                BackgroundTransparency = 1, Text = (icon and (icon .. "  ") or "") .. name,
-                TextColor3 = Theme.textDim, Font = Theme.font, TextSize = 12,
-                TextXAlignment = Enum.TextXAlignment.Left, Parent = btn, ZIndex = 5,
-            })
-            local scroll = make("ScrollingFrame", {
-                Name = "Page_" .. name, Size = UDim2.fromScale(1, 1),
-                BackgroundTransparency = 1, BorderSizePixel = 0,
-                ScrollBarThickness = 3, ScrollBarImageColor3 = Theme.accentDim,
-                CanvasSize = UDim2.new(), Parent = contentRoot, Visible = false, ZIndex = 3,
-            })
-            local ll = list(scroll, 8)
-            local pad = Instance.new("UIPadding")
-            pad.PaddingRight = UDim.new(0, 6); pad.Parent = scroll
-
-            local tab = { name = name, btn = btn, scroll = scroll, lbl = lbl,
-                accentBar = accentBar, layout = ll }
-            table.insert(self._tabs, tab)
-            ll:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                scroll.CanvasSize = UDim2.new(0, 0, 0, ll.AbsoluteContentSize.Y + 12)
-            end)
-
-            btn.MouseEnter:Connect(function()
-                if self._active ~= tab then
-                    tween(btn, 0.12, { BackgroundTransparency = 0.5 })
-                end
-            end)
-            btn.MouseLeave:Connect(function()
-                if self._active ~= tab then tween(btn, 0.12, { BackgroundTransparency = 1 }) end
-            end)
-            btn.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
-            return tab
-        end
-
-        function self:SelectTab(tab)
-            for _, t in ipairs(self._tabs) do
-                local a = (t == tab)
-                t.scroll.Visible = a
-                tween(t.btn, 0.12, { BackgroundTransparency = a and 0.25 or 1 })
-                tween(t.lbl, 0.12, { TextColor3 = a and Theme.text or Theme.textDim })
-                tween(t.accentBar, 0.12, { Size = UDim2.new(0, 3, 1, a and -14 or 0),
-                    BackgroundTransparency = a and 0 or 1 })
-            end
-            self._active = tab
-        end
-
-        -- idk what to name yo
-        function self:Section(tab, name)
-            local sec = make("Frame", {
-                Size = UDim2.new(1, -4, 0, 26), BackgroundTransparency = 1,
-                LayoutOrder = nextOrder(tab), Parent = tab.scroll,
-            })
-            make("TextLabel", {
-                Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-                Text = string.upper(name), TextColor3 = Theme.accent,
-                Font = Theme.fontBold, TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Left, Parent = sec,
-            })
-            make("Frame", {
-                Size = UDim2.new(1, -4, 0, 1), Position = UDim2.new(0, 0, 0, 25),
-                BackgroundColor3 = Theme.accentDim, BackgroundTransparency = 0.4,
-                BorderSizePixel = 0, Parent = sec,
-            })
-            return sec
-        end
-
-        local function row(tab, labelText, h)
-            local r = make("Frame", {
-                Size = UDim2.new(1, -4, 0, h or 28), BackgroundTransparency = 1,
-                LayoutOrder = nextOrder(tab), Parent = tab.scroll,
-            })
-            if labelText then
-                make("TextLabel", {
-                    Size = UDim2.new(0.55, 0, 1, 0), BackgroundTransparency = 1,
-                    Text = labelText, TextColor3 = Theme.text,
-                    Font = Theme.fontLight, TextSize = 12,
-                    TextXAlignment = Enum.TextXAlignment.Left, Parent = r,
-                })
-            end
-            return r
-        end
-
-        function self:Toggle(tab, labelText, default, callback)
-            local r = row(tab, labelText)
-            local state = { value = default and true or false }
-            local track = make("Frame", {
-                Size = UDim2.fromOffset(38, 20), Position = UDim2.new(1, -40, 0.5, -10),
-                BackgroundColor3 = state.value and Theme.accent or Theme.border,
-                BorderSizePixel = 0, Parent = r,
-            }); corner(track, 10)
-            local thumb = make("Frame", {
-                Size = UDim2.fromOffset(14, 14),
-                Position = state.value and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7),
-                BackgroundColor3 = Theme.text, BorderSizePixel = 0, Parent = track,
-            }); corner(thumb, 7)
-            local function apply(a)
-                local tp = state.value and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
-                local tc = state.value and Theme.accent or Theme.border
-                if a then tween(thumb, 0.15, { Position = tp }); tween(track, 0.15, { BackgroundColor3 = tc })
-                else thumb.Position = tp; track.BackgroundColor3 = tc end
-            end
-            local btn = make("TextButton", { Size = UDim2.fromScale(1, 1),
-                BackgroundTransparency = 1, Text = "", Parent = r })
-            btn.MouseButton1Click:Connect(function()
-                state.value = not state.value; apply(true)
-                if callback then callback(state.value) end
-            end)
-            return {
-                Set = function(_, v) state.value = v and true or false; apply(false)
-                    if callback then callback(state.value) end end,
-                Get = function() return state.value end,
-            }
-        end
-
-        function self:Slider(tab, labelText, minV, maxV, default, callback)
-            local r = make("Frame", {
-                Size = UDim2.new(1, -4, 0, 46), BackgroundTransparency = 1,
-                LayoutOrder = nextOrder(tab), Parent = tab.scroll,
-            })
-            make("TextLabel", {
-                Size = UDim2.new(0.6, 0, 0, 16), BackgroundTransparency = 1,
-                Text = labelText, TextColor3 = Theme.text,
-                Font = Theme.fontLight, TextSize = 12,
-                TextXAlignment = Enum.TextXAlignment.Left, Parent = r,
-            })
-            local span = maxV - minV
-            if span <= 0 then span = 1 end
-            default = math.clamp(default, minV, maxV)
-            local rel0 = math.clamp((default - minV) / span, 0, 1)
-            local valLbl = make("TextLabel", {
-                Size = UDim2.new(0.35, 0, 0, 16), Position = UDim2.new(0.65, 0, 0, 0),
-                BackgroundTransparency = 1, Text = string.format("%.2f", default),
-                TextColor3 = Theme.accent, Font = Enum.Font.Code, TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Right, Parent = r,
-            })
-            local track = make("Frame", {
-                Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 26),
-                BackgroundColor3 = Theme.border, BorderSizePixel = 0, Parent = r,
-            }); corner(track, 3)
-            local fill = make("Frame", {
-                Size = UDim2.new(rel0, 0, 1, 0),
-                BackgroundColor3 = Theme.accent, BorderSizePixel = 0, Parent = track,
-            }); corner(fill, 3)
-            local knob = make("Frame", {
-                Size = UDim2.fromOffset(12, 12),
-                Position = UDim2.new(rel0, -6, 0.5, -6),
-                BackgroundColor3 = Theme.text, BorderSizePixel = 0, Parent = track,
-            }); corner(knob, 6)
-
-            local value = default
-            local function apply(rel)
-                rel = math.clamp(rel, 0, 1)
-                value = minV + span * rel
-                fill.Size = UDim2.new(rel, 0, 1, 0)
-                knob.Position = UDim2.new(rel, -6, 0.5, -6)
-                valLbl.Text = string.format("%.2f", value)
-            end
-            local function setFromX(x)
-                local w = track.AbsoluteSize.X
-                local rel = w > 0 and (x - track.AbsolutePosition.X) / w or 0
-                apply(rel)
-                if callback then callback(value) end
-            end
-            local dragging
-            track.InputBegan:Connect(function(i)
-                if i.UserInputType == Enum.UserInputType.MouseButton1 then
-                    dragging = true; setFromX(i.Position.X)
-                end
-            end)
-            UserInputService.InputChanged:Connect(function(i)
-                if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
-                    setFromX(i.Position.X)
-                end
-            end)
-            UserInputService.InputEnded:Connect(function(i)
-                if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
-            end)
-            return {
-                Set = function(_, v)
-                    apply((math.clamp(v, minV, maxV) - minV) / span)
-                    if callback then callback(value) end
-                end,
-                Get = function() return value end,
-            }
-        end
-
-        function self:ColorPicker(tab, label, default, callback)
-            local r = row(tab, label, 30)
-            local preview = make("TextButton", {
-                Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -44, 0.5, -11),
-                BackgroundColor3 = default, BorderSizePixel = 0, Text = "",
-                AutoButtonColor = false, Parent = r,
-            }); corner(preview, 6); stroke(preview, Theme.border, 1)
-            preview.MouseButton1Click:Connect(function()
-                local c = callback and callback(default) or default
-                if typeof(c) == "Color3" then
-                    default = c
-                    preview.BackgroundColor3 = c
-                end
-            end)
-            return {
-                Set = function(_, c) preview.BackgroundColor3 = c; default = c end,
-                Get = function() return default end,
-            }
-        end
-
-        function self:Button(tab, label, cb)
-            local r = row(tab, nil, 30)
-            local b = make("TextButton", {
-                Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.panel,
-                BorderSizePixel = 0, Text = label, TextColor3 = Theme.text,
-                Font = Theme.fontBold, TextSize = 12, AutoButtonColor = false, Parent = r,
-            }); corner(b, 8); stroke(b, Theme.border, 1)
-            local clickId = 0
-            b.MouseEnter:Connect(function() tween(b, 0.12, { BackgroundColor3 = Theme.accentDim }) end)
-            b.MouseLeave:Connect(function()
-                clickId = clickId + 1
-                tween(b, 0.12, { BackgroundColor3 = Theme.panel })
-            end)
-            b.MouseButton1Click:Connect(function()
-                clickId = clickId + 1
-                local my = clickId
-                tween(b, 0.08, { BackgroundColor3 = Theme.accent })
-                task.delay(0.1, function()
-                    if my == clickId then tween(b, 0.2, { BackgroundColor3 = Theme.panel }) end
-                end)
-                if cb then cb() end
-            end)
-            return b
-        end
-
-        return self
-    end
-
-    -- Do not return here: library and main script share one file.
-end
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
 
 --==============================================================
 -- CONFIG
@@ -502,33 +47,31 @@ local CFG = {
     ChamsRefreshHz     = 20,
 
     -- filter
-RemoteKeywords = {
+    RemoteKeywords = {
+        "fire", "shoot", "shot", "bullet", "raycast", "proj", "projectile",
+        "hit", "hitreg", "register", "damage", "dmg", "hurt", "kill", "elim",
+        "headshot", "bodyshot", "limb", "crit", "wallbang", "pen", "penetrate",
+        "ricochet", "pierce", "impact", "hole", "bullethole", "decal", "spark",
+        "blood", "splatter", "tag", "assist", "down", "revive", "execute", "finish",
 
-	"fire", "shoot", "shot", "bullet", "raycast", "proj", "projectile",
-	"hit", "hitreg", "register", "damage", "dmg", "hurt", "kill", "elim",
-	"headshot", "bodyshot", "limb", "crit", "wallbang", "pen", "penetrate",
-	"ricochet", "pierce", "impact", "hole", "bullethole", "decal", "spark",
-	"blood", "splatter", "tag", "assist", "down", "revive", "execute", "finish",
+        "gun", "weapon", "firearm", "tool", "equip", "unequip", "holster", "draw",
+        "switch", "swap", "primary", "secondary", "sidearm", "melee", "knife",
+        "reload", "ammo", "mag", "magazine", "clip", "round", "shell",
+        "casing", "eject", "chamber", "bolt", "cock", "pump", "slide", "lever",
+        "jam", "unjam", "clear", "inspect", "safety", "firemode",
+        "auto", "semi", "burst", "single", "trigger", "dryfire", "empty",
 
-	"gun", "weapon", "firearm", "tool", "equip", "unequip", "holster", "draw",
-	"switch", "swap", "primary", "secondary", "sidearm", "melee", "knife",
-	"reload", "ammo", "mag", "magazine", "clip", "round", "shell",
-	"casing", "eject", "chamber", "bolt", "cock", "pump", "slide", "lever",
-	"jam", "unjam", "clear", "inspect", "safety", "firemode",
-	"auto", "semi", "burst", "single", "trigger", "dryfire", "empty",
+        "aim", "ads", "scope", "zoom", "unscope", "sight", "optic", "reticle",
+        "crosshair", "hipfire", "recoil", "kick", "spread", "bloom", "accuracy",
+        "sway", "bob", "drop", "velocity", "speed", "range", "falloff", "muzzle",
+        "flash", "tracer", "smoke", "suppressor", "silencer", "laser", "flashlight",
+        "attachment", "mod", "skin", "camo", "viewmodel", "vm", "arms", "rig",
 
-	"aim", "ads", "scope", "zoom", "unscope", "sight", "optic", "reticle",
-	"crosshair", "hipfire", "recoil", "kick", "spread", "bloom", "accuracy",
-	"sway", "bob", "drop", "velocity", "speed", "range", "falloff", "muzzle",
-	"flash", "tracer", "smoke", "suppressor", "silencer", "laser", "flashlight",
-	"attachment", "mod", "skin", "camo", "viewmodel", "vm", "arms", "rig",
-
-	"acs", "carbon", "fegun", "warbound", "blizzard", "suppress", "suppression",
-	"whiz", "crack", "flyby", "replicate", "vfx", "sfx",
-	"sound", "audio", "validate", "verify",
-	"anticheat", "mouse", "click", "lmb", "rmb", "m1", "m2"
-},
-
+        "acs", "carbon", "fegun", "warbound", "blizzard", "suppress", "suppression",
+        "whiz", "crack", "flyby", "replicate", "vfx", "sfx",
+        "sound", "audio", "validate", "verify",
+        "anticheat", "mouse", "click", "lmb", "rmb", "m1", "m2"
+    },
 }
 
 --==============================================================
@@ -990,8 +533,6 @@ do
                 or method == "ScreenPointToRay"
             )
         then
-            -- Call the native constructor first so its origin/depth behavior
-            -- remains intact.
             local ray = oldNamecall(self, ...)
             local aimPos = getAimPos()
 
@@ -1035,7 +576,6 @@ do
                     local delay = computeTimingDelay(model)
 
                     if delay > 0.001 then
-                        -- Avoid a long busy-wait blocking the render thread.
                         pcall(task.wait, delay)
                     end
 
@@ -1070,7 +610,6 @@ do
             end
         end)
     else
-        -- Raw-metatable fallback
         local mt = getRawMetatable(game)
         local wasReadonly = (isreadonly and isreadonly(mt)) or true
 
@@ -1216,8 +755,6 @@ do
         if shouldCham(model, cls, alive, visible) then
             applyCham(model, cls)
         else
-            -- Destroy instead of hiding: dead or removed models must not
-            -- keep a Highlight slot (Roblox renders only ~31 at once).
             clearOne(model)
         end
     end
@@ -1240,25 +777,20 @@ do
         chamAccum = 0
 
         local touched = {}
-        -- Fresh player list every tick, so respawned characters are picked up
-        -- and dead/old characters are cleared.
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer then
                 local c = p.Character
                 if c then touched[c] = true safeUpdate(c) end
             end
         end
-        -- NPCs: scan live Workspace every tick (works for R6, R15 and rigs).
         for _, obj in ipairs(Workspace:GetDescendants()) do
             if obj:IsA("Model") and not touched[obj] and isNPCModel(obj) then
                 touched[obj] = true safeUpdate(obj)
             end
         end
-        -- Drop highlights for models that left, died or got replaced.
         for m in pairs(highlightedByModel) do
             if not touched[m] or not m.Parent then clearOne(m) end
         end
-        -- Prune a destroyed highlight if something outside removed it.
         for m, h in pairs(highlightedByModel) do
             if not h or not h.Parent then highlightedByModel[m] = nil end
         end
@@ -1290,150 +822,209 @@ end)
 startAll()
 
 --==============================================================
--- Obsidian UI library
+-- Real Obsidian UI library (deividcomsono/Obsidian)
 --==============================================================
-local win = Obsidian.new({
+local Window = Library:CreateWindow({
     Title = "Obsidian",
-    Subtitle = "silent aim + chams + humanized",
-    Size = Vector2.new(560, 480),
+    Footer = "silent aim + chams + humanized",
+    NotifySide = "Right",
+    ShowCustomCursor = false,
 })
 
--- comvat tab
-local combatTab = win:Tab("Combat", "⚔")
-win:Section(combatTab, "Silent Aim")
-win:Toggle(combatTab, "Enabled", CFG.Enabled, function(v) CFG.Enabled = v end)
-win:Slider(combatTab, "FOV (deg)", 15, 360, CFG.FOV, function(v) CFG.FOV = v end)
-win:Slider(combatTab, "Max Distance (studs)", 50, 1500, CFG.MaxDistance, function(v) CFG.MaxDistance = v end)
+local Options = Library.Options or getgenv().Options
 
-win:Section(combatTab, "Target Rules")
-win:Toggle(combatTab, "Team Check", CFG.IgnoreTeam, function(v) CFG.IgnoreTeam = v end)
-win:Toggle(combatTab, "Dead Check", CFG.RequireAlive, function(v) CFG.RequireAlive = v end)
-win:Toggle(combatTab, "Wall Check", CFG.RequireVisibility, function(v) CFG.RequireVisibility = v end)
-win:Toggle(combatTab, "Require Tool Equipped", CFG.RequireEquipped, function(v) CFG.RequireEquipped = v end)
-win:Toggle(combatTab, "Can shoot NPCs", CFG.AimNPCs, function(v) CFG.AimNPCs = v end)
+-- combat tab
+local CombatTab = Window:AddTab("Combat", "swords")
+local AimBox = CombatTab:AddLeftGroupbox("Silent Aim", "crosshair")
+local RulesBox = CombatTab:AddRightGroupbox("Target Rules", "shield")
+local MethodsBox = CombatTab:AddRightGroupbox("Methods (best for most games)", "wrench")
 
-win:Section(combatTab, "Methods (best for most games)")
-win:Toggle(combatTab, "Mouse __index layer", CFG.UseMouseIndex, function(v) CFG.UseMouseIndex = v end)
-win:Button(combatTab, "Clean Disable (unhook all)", function()
-    State.disabled = true
-    stopAll()
-    ChamsSystem.destroy()
-    print("[Obsidian] Disabled.")
-end)
-win:Button(combatTab, "Re-enable", function()
-    State.disabled = false
-    startAll()
-    print("[Obsidian] Enabled.")
-end)
+AimBox:AddToggle("AimEnabled", {
+    Text = "Enabled",
+    Default = CFG.Enabled,
+    Callback = function(v) CFG.Enabled = v end,
+})
+AimBox:AddSlider("AimFOV", {
+    Text = "FOV (deg)",
+    Default = CFG.FOV,
+    Min = 15,
+    Max = 360,
+    Rounding = 0,
+    Callback = function(v) CFG.FOV = v end,
+})
+AimBox:AddSlider("AimMaxDist", {
+    Text = "Max Distance (studs)",
+    Default = CFG.MaxDistance,
+    Min = 50,
+    Max = 1500,
+    Rounding = 0,
+    Callback = function(v) CFG.MaxDistance = v end,
+})
+
+RulesBox:AddToggle("IgnoreTeam", { Text = "Team Check", Default = CFG.IgnoreTeam, Callback = function(v) CFG.IgnoreTeam = v end })
+RulesBox:AddToggle("RequireAlive", { Text = "Dead Check", Default = CFG.RequireAlive, Callback = function(v) CFG.RequireAlive = v end })
+RulesBox:AddToggle("RequireVis", { Text = "Wall Check", Default = CFG.RequireVisibility, Callback = function(v) CFG.RequireVisibility = v end })
+RulesBox:AddToggle("RequireTool", { Text = "Require Tool Equipped", Default = CFG.RequireEquipped, Callback = function(v) CFG.RequireEquipped = v end })
+RulesBox:AddToggle("AimNPCs", { Text = "Can shoot NPCs", Default = CFG.AimNPCs, Callback = function(v) CFG.AimNPCs = v end })
+
+MethodsBox:AddToggle("UseMouseIndex", { Text = "Mouse __index layer", Default = CFG.UseMouseIndex, Callback = function(v) CFG.UseMouseIndex = v end })
+MethodsBox:AddButton({
+    Text = "Clean Disable (unhook all)",
+    Func = function()
+        State.disabled = true
+        stopAll()
+        ChamsSystem.destroy()
+        print("[Obsidian] Disabled.")
+        Library:Notify("Obsidian disabled and unhooked.", 3)
+    end,
+})
+MethodsBox:AddButton({
+    Text = "Re-enable",
+    Func = function()
+        State.disabled = false
+        startAll()
+        print("[Obsidian] Enabled.")
+        Library:Notify("Obsidian re-enabled.", 3)
+    end,
+})
 
 -- visual tab
-local visualTab = win:Tab("Visual", "👀")
-win:Section(visualTab, "Chams")
-win:Toggle(visualTab, "Chams is enabled", CFG.ChamsEnabled, function(v)
-    CFG.ChamsEnabled = v
-    if not v then ChamsSystem.refresh() end
-end)
-win:Toggle(visualTab, "Highlights enemies", CFG.ChamsEnemy, function(v) CFG.ChamsEnemy = v end)
-win:Toggle(visualTab, "Highlights teammates", CFG.ChamsTeammate, function(v) CFG.ChamsTeammate = v end)
-win:Toggle(visualTab, "highlights NPCs", CFG.ChamsNPC, function(v) CFG.ChamsNPC = v end)
-win:Toggle(visualTab, "Wall Check", CFG.ChamsWallCheck, function(v)
-    CFG.ChamsWallCheck = v
-end)
-win:Slider(visualTab, "Fill Transparency", 0, 1, CFG.ChamsTransparency, function(v)
-    CFG.ChamsTransparency = v
-end)
-win:Slider(visualTab, "Refresh Hz", 5, 45, CFG.ChamsRefreshHz, function(v)
-    ChamsSystem.SetRefreshHz(v)
-end)
+local VisualTab = Window:AddTab("Visual", "eye")
+local ChamsBox = VisualTab:AddLeftGroupbox("Chams", "sparkles")
+local ColorsBox = VisualTab:AddRightGroupbox("Colors", "palette")
 
-win:Section(visualTab, "Colors (click to cycle presets)")
-local enemyPresets = {
-    Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 140, 60),
-    Color3.fromRGB(230, 60, 90), Color3.fromRGB(255, 200, 80),
-}
-local teammatePresets = {
-    Color3.fromRGB(90, 210, 255), Color3.fromRGB(120, 255, 200),
-    Color3.fromRGB(160, 190, 255), Color3.fromRGB(100, 240, 255),
-}
-local npcPresets = {
-    Color3.fromRGB(180, 255, 120), Color3.fromRGB(220, 220, 120),
-    Color3.fromRGB(160, 255, 180), Color3.fromRGB(200, 240, 90),
-}
-local ei, ti, ni = 1, 1, 1
-win:ColorPicker(visualTab, "Enemy Color", CFG.ChamsEnemyColor, function()
-    ei = ei % #enemyPresets + 1
-    CFG.ChamsEnemyColor = enemyPresets[ei]
-    print("[Obsidian] Enemy color → " .. tostring(CFG.ChamsEnemyColor))
-    return CFG.ChamsEnemyColor
-end)
-win:ColorPicker(visualTab, "Teammate Color", CFG.ChamsTeammateColor, function()
-    ti = ti % #teammatePresets + 1
-    CFG.ChamsTeammateColor = teammatePresets[ti]
-    print("[Obsidian] Teammate color → " .. tostring(CFG.ChamsTeammateColor))
-    return CFG.ChamsTeammateColor
-end)
-win:ColorPicker(visualTab, "NPC Color", CFG.ChamsNPCColor, function()
-    ni = ni % #npcPresets + 1
-    CFG.ChamsNPCColor = npcPresets[ni]
-    print("[Obsidian] NPC color → " .. tostring(CFG.ChamsNPCColor))
-    return CFG.ChamsNPCColor
-end)
-win:Button(visualTab, "Refresh Chams Now", function()
-    ChamsSystem.refresh()
-    print("[Obsidian] Chams refreshed.")
-end)
+ChamsBox:AddToggle("ChamsEnabled", {
+    Text = "Chams is enabled",
+    Default = CFG.ChamsEnabled,
+    Callback = function(v)
+        CFG.ChamsEnabled = v
+        if not v then ChamsSystem.refresh() end
+    end,
+})
+ChamsBox:AddToggle("ChamsEnemy", { Text = "Highlights enemies", Default = CFG.ChamsEnemy, Callback = function(v) CFG.ChamsEnemy = v end })
+ChamsBox:AddToggle("ChamsTeam", { Text = "Highlights teammates", Default = CFG.ChamsTeammate, Callback = function(v) CFG.ChamsTeammate = v end })
+ChamsBox:AddToggle("ChamsNPC", { Text = "highlights NPCs", Default = CFG.ChamsNPC, Callback = function(v) CFG.ChamsNPC = v end })
+ChamsBox:AddToggle("ChamsWall", { Text = "Wall Check", Default = CFG.ChamsWallCheck, Callback = function(v) CFG.ChamsWallCheck = v end })
+ChamsBox:AddSlider("ChamsTrans", { Text = "Fill Transparency", Default = CFG.ChamsTransparency, Min = 0, Max = 1, Rounding = 2, Callback = function(v) CFG.ChamsTransparency = v end })
+ChamsBox:AddSlider("ChamsHz", { Text = "Refresh Hz", Default = CFG.ChamsRefreshHz, Min = 5, Max = 45, Rounding = 0, Callback = function(v) ChamsSystem.SetRefreshHz(v) end })
+
+ColorsBox:AddLabel("Enemy Color"):AddColorPicker("EnemyColorPicker", {
+    Default = CFG.ChamsEnemyColor,
+    Title = "Enemy Color",
+    Callback = function(c)
+        CFG.ChamsEnemyColor = c
+        print("[Obsidian] Enemy color -> " .. tostring(c))
+    end,
+})
+ColorsBox:AddLabel("Teammate Color"):AddColorPicker("TeammateColorPicker", {
+    Default = CFG.ChamsTeammateColor,
+    Title = "Teammate Color",
+    Callback = function(c)
+        CFG.ChamsTeammateColor = c
+        print("[Obsidian] Teammate color -> " .. tostring(c))
+    end,
+})
+ColorsBox:AddLabel("NPC Color"):AddColorPicker("NPCColorPicker", {
+    Default = CFG.ChamsNPCColor,
+    Title = "NPC Color",
+    Callback = function(c)
+        CFG.ChamsNPCColor = c
+        print("[Obsidian] NPC color -> " .. tostring(c))
+    end,
+})
+ColorsBox:AddButton({
+    Text = "Refresh Chams Now",
+    Func = function()
+        ChamsSystem.refresh()
+        print("[Obsidian] Chams refreshed.")
+        Library:Notify("Chams refreshed.", 2)
+    end,
+})
 
 -- humanizer tab
-local humTab = win:Tab("Humanized", "❖")
-win:Section(humTab, "Humanization")
-win:Toggle(humTab, "Humanization is enabled", CFG.Humanization, function(v) CFG.Humanization = v end)
-local humStrength = win:Slider(humTab, "Strength (0–1)", 0, 1, CFG.Strength, function(v) CFG.Strength = v end)
-local humJitter = win:Slider(humTab, "Jitter Radius (studs)", 0, 1.5, CFG.JitterRadius, function(v) CFG.JitterRadius = v end)
-local humDelayMin = win:Slider(humTab, "Timing Min (ms)", 0, 40, CFG.DelayMinMs, function(v) CFG.DelayMinMs = v end)
-local humDelayMax = win:Slider(humTab, "Timing Max (ms)", 0, 60, CFG.DelayMaxMs, function(v) CFG.DelayMaxMs = v end)
-local humHysteresis = win:Slider(humTab, "Hysteresis margin", 0, 1, CFG.HysteresisMargin, function(v) CFG.HysteresisMargin = v end)
-local humAccCap = win:Slider(humTab, "Accuracy Cap", 0.1, 1, CFG.AccuracyCap, function(v) CFG.AccuracyCap = v end)
-win:Button(humTab, "Reset to Default", function()
-    humStrength:Set(0.65)
-    humJitter:Set(0.35)
-    humDelayMin:Set(4)
-    humDelayMax:Set(14)
-    humHysteresis:Set(0.15)
-    humAccCap:Set(0.80)
-    print("[Obsidian] Humanization reset.")
-end)
+local HumTab = Window:AddTab("Humanized", "activity")
+local HumBox = HumTab:AddLeftGroupbox("Humanization", "sliders")
+
+HumBox:AddToggle("HumEnabled", { Text = "Humanization is enabled", Default = CFG.Humanization, Callback = function(v) CFG.Humanization = v end })
+HumBox:AddSlider("HumStrength", { Text = "Strength (0-1)", Default = CFG.Strength, Min = 0, Max = 1, Rounding = 2, Callback = function(v) CFG.Strength = v end })
+HumBox:AddSlider("HumJitter", { Text = "Jitter Radius (studs)", Default = CFG.JitterRadius, Min = 0, Max = 1.5, Rounding = 2, Callback = function(v) CFG.JitterRadius = v end })
+HumBox:AddSlider("HumDelayMin", { Text = "Timing Min (ms)", Default = CFG.DelayMinMs, Min = 0, Max = 40, Rounding = 0, Callback = function(v) CFG.DelayMinMs = v end })
+HumBox:AddSlider("HumDelayMax", { Text = "Timing Max (ms)", Default = CFG.DelayMaxMs, Min = 0, Max = 60, Rounding = 0, Callback = function(v) CFG.DelayMaxMs = v end })
+HumBox:AddSlider("HumHyst", { Text = "Hysteresis margin", Default = CFG.HysteresisMargin, Min = 0, Max = 1, Rounding = 2, Callback = function(v) CFG.HysteresisMargin = v end })
+HumBox:AddSlider("HumAccCap", { Text = "Accuracy Cap", Default = CFG.AccuracyCap, Min = 0.1, Max = 1, Rounding = 2, Callback = function(v) CFG.AccuracyCap = v end })
+HumBox:AddButton({
+    Text = "Reset to Default",
+    Func = function()
+        local opts = Options or Library.Options
+        if opts then
+            if opts.HumStrength then opts.HumStrength:SetValue(0.65) end
+            if opts.HumJitter then opts.HumJitter:SetValue(0.35) end
+            if opts.HumDelayMin then opts.HumDelayMin:SetValue(4) end
+            if opts.HumDelayMax then opts.HumDelayMax:SetValue(14) end
+            if opts.HumHyst then opts.HumHyst:SetValue(0.15) end
+            if opts.HumAccCap then opts.HumAccCap:SetValue(0.80) end
+        end
+        print("[Obsidian] Humanization reset.")
+        Library:Notify("Humanization reset.", 2)
+    end,
+})
 
 -- performance
-local perfTab = win:Tab("Perf", "⏱")
-win:Section(perfTab, "Performance Budget")
-win:Slider(perfTab, "Update Hz", 10, 60, CFG.UpdateHz, function(v)
-    CFG.UpdateHz = v; UPDATE_DT = 1 / v
-end)
-win:Slider(perfTab, "Max Candidates", 4, 64, CFG.MaxCandidates, function(v) CFG.MaxCandidates = v end)
-win:Slider(perfTab, "Visibility Throttle (ms)", 0, 300, CFG.VisCheckMinMs, function(v) CFG.VisCheckMinMs = v end)
-win:Slider(perfTab, "Score Refresh (ms)", 0, 300, CFG.ScoreRefreshMs, function(v) CFG.ScoreRefreshMs = v end)
+local PerfTab = Window:AddTab("Perf", "gauge")
+local PerfBox = PerfTab:AddLeftGroupbox("Performance Budget", "cpu")
+local InfoBox = PerfTab:AddRightGroupbox("Info", "info")
 
-win:Section(perfTab, "Info")
-win:Button(perfTab, "Print live state to console", function()
-    print(string.format(
-        "[Obsidian] target=%s score=%.2f shots=%d",
-        State.targetModel and State.targetModel.Name or "nil",
-        State.score, State.shots))
-end)
+PerfBox:AddSlider("UpdateHz", {
+    Text = "Update Hz",
+    Default = CFG.UpdateHz,
+    Min = 10,
+    Max = 60,
+    Rounding = 0,
+    Callback = function(v)
+        CFG.UpdateHz = v
+        UPDATE_DT = 1 / v
+    end,
+})
+PerfBox:AddSlider("MaxCandidates", { Text = "Max Candidates", Default = CFG.MaxCandidates, Min = 4, Max = 64, Rounding = 0, Callback = function(v) CFG.MaxCandidates = v end })
+PerfBox:AddSlider("VisThrottle", { Text = "Visibility Throttle (ms)", Default = CFG.VisCheckMinMs, Min = 0, Max = 300, Rounding = 0, Callback = function(v) CFG.VisCheckMinMs = v end })
+PerfBox:AddSlider("ScoreRefresh", { Text = "Score Refresh (ms)", Default = CFG.ScoreRefreshMs, Min = 0, Max = 300, Rounding = 0, Callback = function(v) CFG.ScoreRefreshMs = v end })
+
+InfoBox:AddButton({
+    Text = "Print live state to console",
+    Func = function()
+        print(string.format(
+            "[Obsidian] target=%s score=%.2f shots=%d",
+            State.targetModel and State.targetModel.Name or "nil",
+            State.score, State.shots))
+    end,
+})
 
 -- about
-local aboutTab = win:Tab("About", "◉")
-win:Section(aboutTab, "Universal Silent Aim")
-win:Button(aboutTab, "basically its: silent aim + chams + human", function()
-    print("[Obsidian] Universal Silent Aim (currently for delta)")
-end)
+local AboutTab = Window:AddTab("About", "info")
+local AboutBox = AboutTab:AddLeftGroupbox("Universal Silent Aim", "terminal")
+AboutBox:AddButton({
+    Text = "basically its: silent aim + chams + human",
+    Func = function()
+        print("[Obsidian] Universal Silent Aim (currently for delta)")
+    end,
+})
 
-win:SelectTab(combatTab)
+-- UI settings (ThemeManager / SaveManager)
+local UISettingsTab = Window:AddTab("UI Settings", "settings")
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+ThemeManager:SetFolder("ObsidianScript")
+SaveManager:SetFolder("ObsidianScript/config")
+SaveManager:BuildConfigSection(UISettingsTab)
+ThemeManager:ApplyToTab(UISettingsTab)
+SaveManager:LoadAutoloadConfig()
 
 print(string.format("[Obsidian] Ready. FOV=%d strength=%.2f chams=%s",
     CFG.FOV, CFG.Strength, tostring(CFG.ChamsEnabled)))
 
-return { Window = win, Config = CFG, State = State, Chams = ChamsSystem }
+return { Window = Window, Config = CFG, State = State, Chams = ChamsSystem, Library = Library }
 end, function(e)
     return tostring(e) .. "\n" .. debug.traceback()
 end)
