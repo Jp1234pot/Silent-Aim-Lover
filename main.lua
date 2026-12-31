@@ -1,6 +1,7 @@
 local ok, result = xpcall(function()
 local Obsidian = {} do
     local TweenService     = game:GetService("TweenService")
+    local RunService       = game:GetService("RunService")
     local UserInputService = game:GetService("UserInputService")
     local CoreGui          = (gethui and gethui()) or game:GetService("CoreGui")
 
@@ -126,21 +127,66 @@ local Obsidian = {} do
         })
         self.contentRoot = contentRoot
 
-        -- drag
-        local dragging, dragStart, startPos
+        -- drag with floaty inertia
+        local dragging, dragStart, startPos = false, nil, nil
+        local velocity = Vector2.new(0, 0)
+        local lastPos, lastTime = nil, 0
+        local inertiaConn
+        local FRICTION = 4.5
+
+        local function stopInertia()
+            if inertiaConn then inertiaConn:Disconnect(); inertiaConn = nil end
+        end
+
+        local function startInertia()
+            stopInertia()
+            inertiaConn = RunService.Heartbeat:Connect(function(dt)
+                if dragging then return end
+                if velocity.Magnitude < 30 then
+                    velocity = Vector2.new(0, 0); stopInertia(); return
+                end
+                local p = root.Position
+                local x = p.X.Offset + velocity.X * dt
+                local y = p.Y.Offset + velocity.Y * dt
+                root.Position = UDim2.new(p.X.Scale, x, p.Y.Scale, y)
+                velocity = velocity * math.exp(-FRICTION * dt)
+            end)
+        end
+
         bar.InputBegan:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1 then
-                dragging = true; dragStart = i.Position; startPos = root.Position end
-        end)
-        UserInputService.InputChanged:Connect(function(i)
-            if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
-                local d = i.Position - dragStart
-                root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
-                    startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            if i.UserInputType == Enum.UserInputType.MouseButton1
+                or i.UserInputType == Enum.UserInputType.Touch then
+                stopInertia()
+                dragging = true
+                velocity = Vector2.new(0, 0)
+                dragStart = i.Position
+                startPos = root.Position
+                lastPos = i.Position
+                lastTime = os.clock()
             end
         end)
+        UserInputService.InputChanged:Connect(function(i)
+            if not dragging then return end
+            if i.UserInputType ~= Enum.UserInputType.MouseMovement
+                and i.UserInputType ~= Enum.UserInputType.Touch then return end
+            local d = i.Position - dragStart
+            root.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            local t = os.clock()
+            local dt = t - lastTime
+            if dt > 0.001 and lastPos then
+                local inst = (i.Position - lastPos) / dt
+                velocity = velocity * 0.4 + inst * 0.6
+            end
+            lastPos = i.Position
+            lastTime = t
+        end)
         UserInputService.InputEnded:Connect(function(i)
-            if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+            if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1
+                or i.UserInputType == Enum.UserInputType.Touch) then
+                dragging = false
+                startInertia()
+            end
         end)
 
         -- minimize
@@ -554,7 +600,9 @@ local function isPlayerModel(m)
     return Players:GetPlayerFromCharacter(m) ~= nil
 end
 local function isNPCModel(m)
-    return m and m:FindFirstChildOfClass("Humanoid") and Players:GetPlayerFromCharacter(m) == nil
+    if not m then return false end
+    if Players:GetPlayerFromCharacter(m) ~= nil then return false end
+    return (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChild("Humanoid", true)) ~= nil
 end
 
 local function wallCheck(part)
@@ -715,6 +763,7 @@ end
 -- samples
 --==============================================================
 local function sampleTriangular(minV, maxV, mode)
+    if maxV <= minV then return minV end
     local u = rand()
     local f = (mode - minV) / (maxV - minV)
     if u < f then return minV + sqrt(u * (maxV - minV) * (mode - minV))
@@ -728,6 +777,7 @@ end
 local function computeJitter(part, model)
     if not CFG.Humanization or CFG.Strength <= 0 then return part.Position end
     local radius = CFG.JitterRadius * CFG.Strength
+    if radius <= 0 then return part.Position end
     local mem = State.memOffsets[model]
     local last = mem and mem.last
     local ox, oy, oz, tries = 0, 0, 0, 0
@@ -750,6 +800,8 @@ end
 local function computeTimingDelay(model)
     if not CFG.Humanization or CFG.Strength <= 0 then return 0 end
     local lo, hi = CFG.DelayMinMs, CFG.DelayMaxMs
+    if hi < lo then lo, hi = hi, lo end
+    if hi <= lo then return lo / 1000 end
     local mode = (lo + hi) * 0.45
     local d = clamp(sampleTriangular(lo, hi, mode) * CFG.Strength, 0, hi) / 1000
     State.memDelays[model] = { last = d }
@@ -792,8 +844,9 @@ local function rewriteArg(arg, aimPos)
         end
         return arg
     elseif t == "Vector2" then
-        local sp = cam:WorldToViewportPoint(aimPos)
-        return V2(sp.X, sp.Y)
+        local sp, onScreen = cam:WorldToViewportPoint(aimPos)
+        if onScreen then return V2(sp.X, sp.Y) end
+        return arg
     end
     return arg
 end
@@ -838,11 +891,12 @@ addInstaller(function()
         local mt = getRawMetatable and getRawMetatable(game)
         if mt and setReadOnly then
             local oldIndex = mt.__index
+            local wasReadonly = (isreadonly and isreadonly(mt)) or true
             setReadOnly(mt, false)
             mt.__index = wrapC(mouseIndexHandler(oldIndex))
-            setReadOnly(mt, true)
+            setReadOnly(mt, wasReadonly)
             registerUnhook(function()
-                setReadOnly(mt, false); mt.__index = oldIndex; setReadOnly(mt, true)
+                setReadOnly(mt, false); mt.__index = oldIndex; setReadOnly(mt, wasReadonly)
             end)
         elseif hookMM then
             local oldIndex
@@ -869,6 +923,8 @@ do
         end
 
         local method = getnamecallmethod()
+        local cam = getCamera()
+        if not cam then return oldNamecall(self, ...) end
 
         -- Workspace ray methods
         if self == Workspace then
@@ -878,7 +934,7 @@ do
                 if typeof(origin) == "Vector3"
                     and typeof(direction) == "Vector3"
                     and direction.Magnitude > 0
-                    and (origin - Camera.CFrame.Position).Magnitude < 5
+                    and (origin - cam.CFrame.Position).Magnitude < 5
                 then
                     local aimPos = getAimPos()
 
@@ -904,7 +960,7 @@ do
 
                 if typeof(ray) == "Ray"
                     and ray.Direction.Magnitude > 0
-                    and (ray.Origin - Camera.CFrame.Position).Magnitude < 5
+                    and (ray.Origin - cam.CFrame.Position).Magnitude < 5
                 then
                     local aimPos = getAimPos()
 
@@ -928,7 +984,7 @@ do
             end
 
         -- Camera ray constructors
-        elseif self == Camera
+        elseif self == cam
             and (
                 method == "ViewportPointToRay"
                 or method == "ScreenPointToRay"
@@ -1142,6 +1198,8 @@ do
             h.Parent = model
             highlightedByModel[model] = h
         end
+        h.FillTransparency = CFG.ChamsTransparency
+        h.OutlineTransparency = 0
         h.FillColor = colorFor(cls)
         h.OutlineColor = colorFor(cls)
     end
@@ -1158,8 +1216,17 @@ do
         if shouldCham(model, cls, alive, visible) then
             applyCham(model, cls)
         else
-            local h = highlightedByModel[model]
-            if h then h.FillTransparency = 1 h.OutlineTransparency = 1 end
+            -- Destroy instead of hiding: dead or removed models must not
+            -- keep a Highlight slot (Roblox renders only ~31 at once).
+            clearOne(model)
+        end
+    end
+
+    local function safeUpdate(model)
+        if model and model.Parent then
+            pcall(updateModel, model)
+        else
+            clearOne(model)
         end
     end
 
@@ -1173,19 +1240,27 @@ do
         chamAccum = 0
 
         local touched = {}
+        -- Fresh player list every tick, so respawned characters are picked up
+        -- and dead/old characters are cleared.
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer then
                 local c = p.Character
-                if c then touched[c] = true updateModel(c) end
+                if c then touched[c] = true safeUpdate(c) end
             end
         end
+        -- NPCs: scan live Workspace every tick (works for R6, R15 and rigs).
         for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("Model") and isNPCModel(obj) then
-                touched[obj] = true updateModel(obj)
+            if obj:IsA("Model") and not touched[obj] and isNPCModel(obj) then
+                touched[obj] = true safeUpdate(obj)
             end
         end
-        for m, h in pairs(highlightedByModel) do
+        -- Drop highlights for models that left, died or got replaced.
+        for m in pairs(highlightedByModel) do
             if not touched[m] or not m.Parent then clearOne(m) end
+        end
+        -- Prune a destroyed highlight if something outside removed it.
+        for m, h in pairs(highlightedByModel) do
+            if not h or not h.Parent then highlightedByModel[m] = nil end
         end
     end
 
@@ -1252,7 +1327,7 @@ win:Button(combatTab, "Re-enable", function()
 end)
 
 -- visual tab
-local visualTab = win:Tab("Visual", "◈")
+local visualTab = win:Tab("Visual", "👀")
 win:Section(visualTab, "Chams")
 win:Toggle(visualTab, "Chams is enabled", CFG.ChamsEnabled, function(v)
     CFG.ChamsEnabled = v
