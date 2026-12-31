@@ -500,6 +500,7 @@ local CFG = {
     ChamsTransparency  = 0.35,
     ChamsWallCheck     = true,
     ChamsRefreshHz     = 20,
+    ChamsMax           = 30,
 
     -- filter
 RemoteKeywords = {
@@ -583,7 +584,8 @@ local function registerUnhook(fn) table.insert(unhookRefs, fn) end
 -- some Helpers
 --==============================================================
 local function getHumanoid(m)
-    return m and m:FindFirstChildOfClass("Humanoid")
+    if not m then return nil end
+    return m:FindFirstChildOfClass("Humanoid") or m:FindFirstChild("Humanoid", true)
 end
 local function isAlive(m)
     local h = getHumanoid(m)
@@ -602,18 +604,51 @@ end
 local function isNPCModel(m)
     if not m then return false end
     if Players:GetPlayerFromCharacter(m) ~= nil then return false end
-    return (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChild("Humanoid", true)) ~= nil
+    if (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChild("Humanoid", true)) == nil then
+        return false
+    end
+    -- Skip inner rig Models that sit inside another humanoid Model.
+    -- Otherwise one NPC gets two Highlights and two targets.
+    local p = m.Parent
+    while p do
+        if p:IsA("Model") and p:FindFirstChild("Humanoid", true) then return false end
+        p = p.Parent
+    end
+    return true
 end
 
+-- Shared NPC list, rescanned about 4 times per second instead of every tick.
+local NPC_CACHE_INTERVAL = 0.4
+local npcModelList, npcModelScanAt = {}, 0
+local function getNPCModels()
+    local t = now()
+    if t - npcModelScanAt >= NPC_CACHE_INTERVAL then
+        npcModelScanAt = t
+        local n = 0
+        for _, obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("Model") and isNPCModel(obj) then
+                n = n + 1
+                npcModelList[n] = obj
+            end
+        end
+        for i = n + 1, #npcModelList do npcModelList[i] = nil end
+    end
+    return npcModelList
+end
+
+local visParams = RaycastParams.new()
+visParams.FilterType = Enum.RaycastFilterType.Exclude
+local visFilterChar = nil
 local function wallCheck(part)
     local cam = getCamera()
     if not part or not part.Parent or not cam then return false end
     local myChar = LocalPlayer.Character
+    if visFilterChar ~= myChar then
+        visFilterChar = myChar
+        visParams.FilterDescendantsInstances = myChar and { myChar } or {}
+    end
     local origin = cam.CFrame.Position
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = myChar and { myChar } or {}
-    local hit = Workspace:Raycast(origin, part.Position - origin, params)
+    local hit = Workspace:Raycast(origin, part.Position - origin, visParams)
     return hit == nil or hit.Instance == part or hit.Instance:IsDescendantOf(part.Parent)
 end
 
@@ -625,6 +660,9 @@ local function getHitPart(model)
     end
     for _, c in ipairs(model:GetChildren()) do
         if c:IsA("BasePart") and c.Name ~= "Handle" then return c end
+    end
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("BasePart") and d.Name ~= "Handle" then return d end
     end
     return nil
 end
@@ -698,9 +736,9 @@ local function rebuildCandidates()
 
     -- models with humanoid that aren't player, yes npc.
     if CFG.AimNPCs then
-        for _, obj in ipairs(Workspace:GetDescendants()) do
+        for _, obj in ipairs(getNPCModels()) do
             if CAND_N >= CFG.MaxCandidates then break end
-            if obj:IsA("Model") and isNPCModel(obj) then
+            if obj.Parent then
                 local part = getHitPart(obj)
                 if part then addCandidate(obj, part, myPos, look, myTeam) end
             end
@@ -717,7 +755,9 @@ local function chooseWeighted()
     for i = 1, CAND_N do
         local c = Candidates[i]
         local vis = true
-        if CFG.RequireVisibility and canRay then
+        if not c.part or not c.part.Parent then
+            vis = false
+        elseif CFG.RequireVisibility and canRay then
             vis = wallCheck(c.part)
         end
         c._vis = vis
@@ -808,12 +848,19 @@ local function computeTimingDelay(model)
     return d
 end
 
+local remoteKeywordMemo = {}
 local function isWeaponRemote(name)
     if not name then return false end
+    local cached = remoteKeywordMemo[name]
+    if cached ~= nil then return cached end
     local lower = string.lower(name)
     for i = 1, #CFG.RemoteKeywords do
-        if string.find(lower, CFG.RemoteKeywords[i], 1, true) then return true end
+        if string.find(lower, CFG.RemoteKeywords[i], 1, true) then
+            remoteKeywordMemo[name] = true
+            return true
+        end
     end
+    remoteKeywordMemo[name] = false
     return false
 end
 
@@ -1111,7 +1158,9 @@ local function step(dt)
     for m in pairs(State.memOffsets) do if not m.Parent then State.memOffsets[m] = nil end end
     for m in pairs(State.memDelays) do if not m.Parent then State.memDelays[m] = nil end end
     local t = now() * 1000
-    if t - State.lastScoreMs >= CFG.ScoreRefreshMs then
+    local scoreMs = CFG.ScoreRefreshMs
+    if scoreMs < 30 then scoreMs = 30 end
+    if t - State.lastScoreMs >= scoreMs then
         State.lastScoreMs = t
         rebuildCandidates()
     end
@@ -1146,6 +1195,7 @@ local CHAM_DT = 1 / CFG.ChamsRefreshHz
 do
     local highlightedByModel = setmetatable({}, { __mode = "k" })
     local chamAccum = 0
+    local chamJobs = nil
 
     local function clearOne(model)
         local h = highlightedByModel[model]
@@ -1189,6 +1239,11 @@ do
 
     local function applyCham(model, cls)
         local h = highlightedByModel[model]
+        if h and h.Parent ~= model then
+            if h then h:Destroy() end
+            highlightedByModel[model] = nil
+            h = nil
+        end
         if not h then
             h = Instance.new("Highlight")
             h.Name = "ObsidianCham"
@@ -1239,19 +1294,65 @@ do
         if chamAccum < CHAM_DT then return end
         chamAccum = 0
 
-        local touched = {}
-        -- Fresh player list every tick, so respawned characters are picked up
-        -- and dead/old characters are cleared.
+        -- Budget: Roblox renders only ~31 Highlights per player, and each
+        -- wall check is a raycast. Keep players first, then nearest NPCs.
+        local cam = getCamera()
+        local camPos = cam and cam.CFrame.Position or V3(0, 0, 0)
+        local maxChams = math.clamp(CFG.ChamsMax or 30, 1, 30)
+        -- Job tables are reused between ticks to cut garbage.
+        local jobs, nj = chamJobs or {}, 0
+        chamJobs = jobs
+        local function pushJob(model, npc)
+            local okPos, pivot = pcall(function() return model:GetPivot().Position end)
+            if not okPos or not pivot then return end
+            nj = nj + 1
+            local j = jobs[nj]
+            if not j then j = {}; jobs[nj] = j end
+            j.model, j.npc, j.dist = model, npc, (pivot - camPos).Magnitude
+        end
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer then
                 local c = p.Character
-                if c then touched[c] = true safeUpdate(c) end
+                if c and c.Parent then pushJob(c, 0) end
             end
         end
-        -- NPCs: scan live Workspace every tick (works for R6, R15 and rigs).
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("Model") and not touched[obj] and isNPCModel(obj) then
-                touched[obj] = true safeUpdate(obj)
+        if CFG.ChamsNPC then
+            for _, obj in ipairs(getNPCModels()) do
+                if obj.Parent and not Players:GetPlayerFromCharacter(obj) then
+                    pushJob(obj, 1)
+                end
+            end
+        end
+        for i = nj + 1, #jobs do jobs[i] = nil end
+        table.sort(jobs, function(a, b)
+            if a.npc ~= b.npc then return a.npc < b.npc end
+            return a.dist < b.dist
+        end)
+
+        -- Separate budgets: players keep their own slots, NPCs can only
+        -- use what is left, so NPCs never push a player out of Chams.
+        local playerCount = 0
+        for i = 1, nj do
+            if jobs[i].npc == 0 then playerCount = playerCount + 1 end
+        end
+        local npcCap = maxChams - math.min(playerCount, maxChams)
+        local npcUsed = 0
+        local touched = {}
+        for i = 1, nj do
+            local j = jobs[i]
+            local allow = false
+            if j.npc == 0 then
+                allow = i <= maxChams
+            elseif npcUsed < npcCap then
+                allow = true
+                npcUsed = npcUsed + 1
+            end
+            if allow then
+                local m = j.model
+                if not touched[m] then
+                    touched[m] = true
+                    safeUpdate(m)
+                end
             end
         end
         -- Drop highlights for models that left, died or got replaced.
@@ -1345,6 +1446,9 @@ end)
 win:Slider(visualTab, "Refresh Hz", 5, 45, CFG.ChamsRefreshHz, function(v)
     ChamsSystem.SetRefreshHz(v)
 end)
+win:Slider(visualTab, "Max Highlights", 1, 30, CFG.ChamsMax, function(v)
+    CFG.ChamsMax = v
+end)
 
 win:Section(visualTab, "Colors (click to cycle presets)")
 local enemyPresets = {
@@ -1411,7 +1515,7 @@ win:Slider(perfTab, "Update Hz", 10, 60, CFG.UpdateHz, function(v)
 end)
 win:Slider(perfTab, "Max Candidates", 4, 64, CFG.MaxCandidates, function(v) CFG.MaxCandidates = v end)
 win:Slider(perfTab, "Visibility Throttle (ms)", 0, 300, CFG.VisCheckMinMs, function(v) CFG.VisCheckMinMs = v end)
-win:Slider(perfTab, "Score Refresh (ms)", 0, 300, CFG.ScoreRefreshMs, function(v) CFG.ScoreRefreshMs = v end)
+win:Slider(perfTab, "Score Refresh (ms)", 30, 300, CFG.ScoreRefreshMs, function(v) CFG.ScoreRefreshMs = v end)
 
 win:Section(perfTab, "Info")
 win:Button(perfTab, "Print live state to console", function()
