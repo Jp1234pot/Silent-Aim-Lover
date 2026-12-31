@@ -1,4 +1,4 @@
-qlocal Obsidian = {} do
+local Obsidian = {} do
     local TweenService     = game:GetService("TweenService")
     local UserInputService = game:GetService("UserInputService")
     local CoreGui          = (gethui and gethui()) or game:GetService("CoreGui")
