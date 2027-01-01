@@ -186,23 +186,25 @@ local function hookNamecall(callback)
     local mt = getrawmetatable(game)
     if not mt then return function() end end
     local old = mt.__namecall
+    local wasReadonly = isreadonly and isreadonly(mt) or true
     setreadonly(mt, false)
     mt.__namecall = newcclosure(function(self, ...)
         if not checkcaller() then
-            local m = getnamecallmethod()
-            local result = table.pack(callback(self, m, old, ...))
-            if result[1] then
+            local ok, result = pcall(function()
+                return table.pack(callback(self, getnamecallmethod(), old, ...))
+            end)
+            if ok and result[1] then
                 return table.unpack(result, 2, result.n)
             end
         end
         return old(self, ...)
     end)
-    setreadonly(mt, true)
+    setreadonly(mt, wasReadonly)
     return function()
         pcall(function()
             setreadonly(mt, false)
             mt.__namecall = old
-            setreadonly(mt, true)
+            setreadonly(mt, wasReadonly)
         end)
     end
 end
@@ -212,20 +214,21 @@ local function hookIndex(callback)
     local mt = getrawmetatable(game)
     if not mt then return function() end end
     local old = mt.__index
+    local wasReadonly = isreadonly and isreadonly(mt) or true
     setreadonly(mt, false)
     mt.__index = newcclosure(function(self, key)
         if not checkcaller() then
-            local handled, r = callback(self, key, old)
-            if handled then return r end
+            local ok, handled, result = pcall(callback, self, key, old)
+            if ok and handled then return result end
         end
         return old(self, key)
     end)
-    setreadonly(mt, true)
+    setreadonly(mt, wasReadonly)
     return function()
         pcall(function()
             setreadonly(mt, false)
             mt.__index = old
-            setreadonly(mt, true)
+            setreadonly(mt, wasReadonly)
         end)
     end
 end
