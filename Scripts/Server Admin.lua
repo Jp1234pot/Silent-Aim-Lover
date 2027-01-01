@@ -733,7 +733,7 @@ local function BuildGUI()
         fr.Parent = WeaponGui
         local lbl = CreateLabel(fr, "["..a[1].."]", Enum.FontSize.Size18, "Skill")
         lbl.TextXAlignment = Enum.TextXAlignment.Right
-        local key = CreateLabel(fr, "["..string.upper(a[2]).."]", Enum.FontSize.Size16, "Key")
+        local key = CreateLabel(fr, "["..string.upper(a[2]).."]", Enum.FontSize.Size14, "Key")
         key.TextXAlignment = Enum.TextXAlignment.Left
     end
     local wm = IT("TextLabel")
