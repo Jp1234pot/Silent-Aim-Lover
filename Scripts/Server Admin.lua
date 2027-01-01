@@ -12,21 +12,18 @@ local Character = Player.Character or Player.CharacterAdded:Wait()
 local Humanoid = Character:WaitForChild("Humanoid")
 local RootPart = Character:WaitForChild("HumanoidRootPart")
 local IsR15 = Humanoid.RigType == Enum.HumanoidRigType.R15
-if IsR15 then
-    error("This gObl-based rebuild currently requires an R6 avatar. Switch Avatar Type to R6 before loading.")
-end
-local Torso = Character:WaitForChild("Torso")
+local Torso = IsR15 and Character:WaitForChild("UpperTorso") or Character:WaitForChild("Torso")
 local Head = Character:WaitForChild("Head")
-local RightArm = Character:WaitForChild("Right Arm")
-local LeftArm = Character:WaitForChild("Left Arm")
-local RightLeg = Character:WaitForChild("Right Leg")
-local LeftLeg = Character:WaitForChild("Left Leg")
-local RootJoint = RootPart:WaitForChild("RootJoint")
+local RightArm = Character:WaitForChild(IsR15 and "RightUpperArm" or "Right Arm")
+local LeftArm = Character:WaitForChild(IsR15 and "LeftUpperArm" or "Left Arm")
+local RightLeg = Character:WaitForChild(IsR15 and "RightUpperLeg" or "Right Leg")
+local LeftLeg = Character:WaitForChild(IsR15 and "LeftUpperLeg" or "Left Leg")
+local RootJoint = IsR15 and Character:WaitForChild("LowerTorso"):WaitForChild("Root") or RootPart:WaitForChild("RootJoint")
 local Neck = Torso:WaitForChild("Neck")
-local RightShoulder = Torso:WaitForChild("Right Shoulder")
-local LeftShoulder = Torso:WaitForChild("Left Shoulder")
-local RightHip = Torso:WaitForChild("Right Hip")
-local LeftHip = Torso:WaitForChild("Left Hip")
+local RightShoulder = Torso:WaitForChild(IsR15 and "RightShoulder" or "Right Shoulder")
+local LeftShoulder = Torso:WaitForChild(IsR15 and "LeftShoulder" or "Left Shoulder")
+local RightHip = (IsR15 and Character:WaitForChild("LowerTorso") or Torso):WaitForChild(IsR15 and "RightHip" or "Right Hip")
+local LeftHip = (IsR15 and Character:WaitForChild("LowerTorso") or Torso):WaitForChild(IsR15 and "LeftHip" or "Left Hip")
 local Mouse = Player:GetMouse()
 
 pcall(function()
@@ -99,6 +96,46 @@ local ROOTC0 = CF(0, 0, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local NECKC0 = CF(0, 1, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local RIGHTSHOULDERC0 = CF(-0.5, 0, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local LEFTSHOULDERC0 = CF(0.5, 0, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
+
+if IsR15 then
+    local r6NeckC1 = CF(0,-0.5,0) * ANGLES(RAD(-90),0,RAD(180))
+    local r6RightHipC0 = CF(1,-1,0) * ANGLES(0,RAD(90),0)
+    local r6LeftHipC0 = CF(-1,-1,0) * ANGLES(0,RAD(-90),0)
+    local r6RightHipC1 = CF(0.5,1,0) * ANGLES(0,RAD(90),0)
+    local r6LeftHipC1 = CF(-0.5,1,0) * ANGLES(0,RAD(-90),0)
+
+    local function WrapJoint(joint, baseC0, baseC1, axis)
+        local nativeC0, nativeC1 = joint.C0, joint.C1
+        local correction = axis or CF()
+        local inverseCorrection = correction:Inverse()
+        local inverseBaseC0, inverseBaseC1 = baseC0:Inverse(), baseC1:Inverse()
+        local inverseNativeC0, inverseNativeC1 = nativeC0:Inverse(), nativeC1:Inverse()
+        return setmetatable({}, {
+            __index = function(_, key)
+                if key == "C0" then return baseC0 * inverseCorrection * inverseNativeC0 * joint.C0 end
+                if key == "C1" then return baseC1 * inverseNativeC1 * joint.C1 end
+                return joint[key]
+            end,
+            __newindex = function(_, key, value)
+                if key == "C0" then
+                    joint.C0 = nativeC0 * correction * (inverseBaseC0 * value)
+                elseif key == "C1" then
+                    joint.C1 = nativeC1 * (inverseBaseC1 * value)
+                else
+                    joint[key] = value
+                end
+            end,
+        })
+    end
+
+    RootJoint = WrapJoint(RootJoint, ROOTC0, ROOTC0)
+    Neck = WrapJoint(Neck, NECKC0, r6NeckC1)
+    RightShoulder = WrapJoint(RightShoulder, RIGHTSHOULDERC0, CF(), ANGLES(0,RAD(-90),0))
+    LeftShoulder = WrapJoint(LeftShoulder, LEFTSHOULDERC0, CF(), ANGLES(0,RAD(90),0))
+    RightHip = WrapJoint(RightHip, r6RightHipC0, r6RightHipC1, ANGLES(0,RAD(90),0))
+    LeftHip = WrapJoint(LeftHip, r6LeftHipC0, r6LeftHipC1, ANGLES(0,RAD(-90),0))
+end
+
 local DAMAGEMULTIPLIER = 1
 local ANIM = "Idle"
 local ATTACK = false
