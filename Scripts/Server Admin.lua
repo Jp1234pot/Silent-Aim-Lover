@@ -875,6 +875,7 @@ local function SetupCharacter(ch)
     else
         BindR6(ch)
     end
+    if Player.Character ~= ch or not ch.Parent then return end
 
     Effects = IT("Folder"); Effects.Name = "Effects"; Effects.Parent = ch
 
@@ -1073,7 +1074,31 @@ local function SetupCharacter(ch)
                 tx.Text = string.format("SERVER TIME [%d:%02d:%02d]", FLOOR(s/3600), FLOOR(s/60)%60, s%60)
             elseif i == 3 then tx.Text = "WORKSPACE GRAVITY ["..Workspace.Gravity.."]"
             elseif i == 4 then tx.Text = "SERVER JOBID ["..game.JobId.."]"
-            elseif i == 5 then tx.Text = "SERVER VERSION ["..game.PlaceVersion.."]"
+            elseif i == 5 then
+                tx.Text = "SERVER VERSION ["..game.PlaceVersion.."]"
+            elseif i <= 15 then
+                if RAND(1,125) == 1 then
+                    local objects = Workspace:GetChildren()
+                    objects[#objects + 1] = game:GetService("Lighting")
+                    local observed = objects[RAND(1,#objects)]
+                    local found
+                    local monitored = {"BlurEffect","BloomEffect","Fire","ParticleEmitter","Smoke"}
+                    for _, className in ipairs(monitored) do
+                        found = observed:FindFirstChildOfClass(className)
+                        if found then break end
+                    end
+                    if found then
+                        tx.Text = "!FOUND CONTENT IN ["..observed.Name.."]; TYPE ["..found.ClassName.."]"
+                        tx.TextColor3 = C3(1,0,0)
+                    else
+                        tx.Text = ">>MONITORING; ["..observed.Name.."]..."
+                        tx.TextColor3 = C3(1,1,1)
+                    end
+                end
+            else
+                local monitoredPlayer = Players:GetPlayers()[i - 15]
+                tx.Text = monitoredPlayer and ">>MONITORING USER; ["..monitoredPlayer.Name.."]..." or ""
+                tx.TextColor3 = C3(1,1,1)
             end
         end
     end)
