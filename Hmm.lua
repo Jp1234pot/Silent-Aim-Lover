@@ -1,15 +1,7 @@
-# Full Cheat Suite — Plugged, Wired, Bug-Fixed
-
-One script. Loads Obsidian once, then loads every cheat as an isolated module into **one window** with **shared state**, **LIFO hook unload**, and **panic hotkey**. All fixes from the earlier versions applied.
-
-```lua
---[=[
-  CHEAT SUITE · v2 (loader + all cheats, wired)
-  Obsidian HTTP-fetched · Delta Executor · single script
-]=]
+--[=[ CHEAT SUITE ]=]
 
 --===========================================================================
--- 1 · ENV / UTILITIES
+-- ENV
 --===========================================================================
 local newcclosure       = newcclosure or function(f) return f end
 local hookmetamethod    = hookmetamethod
@@ -90,7 +82,7 @@ local function angleTo(pos, from, look)
 end
 
 --===========================================================================
--- 2 · LOAD OBSIDIAN (canonical, cached, pcall'd)
+-- deividcomsono/Obsidian
 --===========================================================================
 local Library
 do
@@ -113,7 +105,7 @@ do
 end
 
 --===========================================================================
--- 3 · SHARED STATE & EVENT BUS
+-- states
 --===========================================================================
 local Cheats = G.Cheats or {}
 G.Cheats = Cheats
@@ -139,7 +131,7 @@ function Shared.emit(ev, ...)
 end
 
 --===========================================================================
--- 4 · WINDOW
+-- WINDOW
 --===========================================================================
 local Window = Cheats.__loader.window
 if not (Window and Window.AddTab) then
@@ -158,7 +150,7 @@ local function tabExists(name)
 end
 
 --===========================================================================
--- 5 · MODULE LOADER
+-- MODULE
 --===========================================================================
 local function loadCheat(name, build, force)
     if Cheats[name] and not force then
@@ -182,11 +174,10 @@ local function loadCheat(name, build, force)
 end
 
 --===========================================================================
--- 6 · HOOK HELPERS (reusable)
+-- HOOK HELPERS
 --===========================================================================
 
--- One-shot namecall hook installer. Each installer wraps the *current* __namecall,
--- so multiple modules that install one stack LIFO and unwind cleanly.
+-- One-shot namecall hook installer
 local function hookNamecall(callback)
     local mt = getrawmetatable(game)
     if not mt then return function() end end
