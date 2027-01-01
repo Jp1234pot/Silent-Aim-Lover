@@ -846,20 +846,20 @@ perfGB:AddSlider("VisMs", {
 })
 
 local hkGB = Tabs.Perf:AddRightGroupbox("Hotkeys")
-hkGB:AddKeybind("KeyToggle", {
+hkGB:AddKeyPicker("KeyToggle", {
     Text = "Toggle Aimbot", Mode = "Toggle",
     Default = CFG.KeyToggle,
-    Callback = function(v) CFG.KeyToggle = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyToggle = keyCode and keyCode.Name or "E" end,
 })
-hkGB:AddKeybind("KeyOverlay", {
+hkGB:AddKeyPicker("KeyOverlay", {
     Text = "Toggle FOV Ring", Mode = "Toggle",
     Default = CFG.KeyOverlay,
-    Callback = function(v) CFG.KeyOverlay = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyOverlay = keyCode and keyCode.Name or "F2" end,
 })
-hkGB:AddKeybind("KeyPanic", {
+hkGB:AddKeyPicker("KeyPanic", {
     Text = "Panic (disable)", Mode = "Toggle",
     Default = CFG.KeyPanic,
-    Callback = function(v) CFG.KeyPanic = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyPanic = keyCode and keyCode.Name or "F4" end,
 })
 
 -- INFO TAB
