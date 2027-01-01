@@ -35,6 +35,22 @@ pcall(function()
 end)
 
 local MOBILE_ACTION_PENDING = nil
+local running = true
+local connections = {}
+local function trackedSignal(signal)
+    return {
+        Connect = function(_, callback)
+            local connection = signal:Connect(callback)
+            connections[#connections + 1] = connection
+            return connection
+        end,
+        connect = function(_, callback)
+            local connection = signal:Connect(callback)
+            connections[#connections + 1] = connection
+            return connection
+        end,
+    }
+end
 local SONG_URL = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Server%20Admin%20Soundtrack.mp3"
 local SONG_FILE = "Server Admin Soundtrack.mp3"
 local SONG_ASSET
@@ -78,7 +94,7 @@ sound.SoundId = SONG_ASSET or "rbxassetid://0"
 sound.Volume = 2
 sound.Looped = true
 sound.Parent = RootPart
-  UserInputService.InputBegan:Connect(function(input)
+  trackedSignal(UserInputService.InputBegan):Connect(function(input)
  if input.KeyCode == Enum.KeyCode.Space then
   wait(1.5)
    sound:Play()
@@ -181,7 +197,7 @@ tossremainder = false
 lastframe = tick()
 ArtificialHB:Fire()
 
-game:GetService("RunService").Heartbeat:connect(function(s, p)
+trackedSignal(RunService.Heartbeat):connect(function(s, p)
 	tf = tf + s
 	if tf >= frame then
 		if allowframeloss then
@@ -862,9 +878,9 @@ function IntroThing()
 			Rooted = false
         end
     end
-    CONNECT = Mouse.KeyDown:Connect(finishIntro)
+    CONNECT = trackedSignal(Mouse.KeyDown):Connect(finishIntro)
     if UserInputService.TouchEnabled then
-        TOUCH_INTRO_CONN = UserInputService.TouchTapInWorld:Connect(function(_, processedByUI)
+        TOUCH_INTRO_CONN = trackedSignal(UserInputService.TouchTapInWorld):Connect(function(_, processedByUI)
             if not processedByUI then finishIntro() end
         end)
     end
@@ -1246,20 +1262,20 @@ for i = 1, #ATTACKS do
     ACTIONBUTTON.Text = ""
     ACTIONBUTTON.AutoButtonColor = false
     ACTIONBUTTON.Parent = SKILLFRAME
-    ACTIONBUTTON.Activated:Connect(function()
+    trackedSignal(ACTIONBUTTON.Activated):Connect(function()
         if ATTACK then return end
         if ATTACKS[i][4] then ATTACKS[i][4]() end
     end)
     table.insert(GUIS,SKILLTEXT)
 end
 
-Mouse.Button1Down:Connect(function(NEWKEY)
+trackedSignal(Mouse.Button1Down):Connect(function(NEWKEY)
 	
 end)
-Mouse.Button1Up:Connect(function(NEWKEY)
+trackedSignal(Mouse.Button1Up):Connect(function(NEWKEY)
 	
 end)
-Mouse.KeyDown:Connect(function(NEWKEY)
+trackedSignal(Mouse.KeyDown):Connect(function(NEWKEY)
 	KEYHOLD = true
 	if ATTACK == false then
 		for E = 1, #ATTACKS do
@@ -1271,7 +1287,7 @@ Mouse.KeyDown:Connect(function(NEWKEY)
 		end
 	end
 end)
-Mouse.KeyUp:Connect(function(NEWKEY)
+trackedSignal(Mouse.KeyUp):Connect(function(NEWKEY)
 	KEYHOLD = false
 end)
 
@@ -1295,7 +1311,7 @@ end
 --||	WRAP THE WHOLE SCRIPT UP
 --\\=================================//
 
-Humanoid.Changed:Connect(function(Jump)
+trackedSignal(Humanoid.Changed):Connect(function(Jump)
 	if Jump == "Jump" and (Disable_Jump == true) then
 		Humanoid.Jump = false
 	end
@@ -1304,7 +1320,7 @@ end)
 local MOVINGSCREENS = false
 local TIMESTAMP = 0
 if TOUCH then
-    UserInputService.TouchTapInWorld:Connect(function(positions, processedByUI)
+    trackedSignal(UserInputService.TouchTapInWorld):Connect(function(positions, processedByUI)
         if processedByUI or not MOBILE_ACTION_PENDING then return end
         local camera = Workspace.CurrentCamera
         local position = typeof(positions) == "Vector2" and positions or positions and positions[1]
@@ -1326,7 +1342,7 @@ if TOUCH then
         end
     end)
 end
-while true do
+while running do
 	Swait()
 	ANIMATE.Parent = nil
 	for _,v in next, Humanoid:GetPlayingAnimationTracks() do
@@ -1568,12 +1584,33 @@ while true do
 	end
 end
 
+for i = #connections, 1, -1 do
+    pcall(function()
+        connections[i]:Disconnect()
+    end)
+    connections[i] = nil
+end
+MOBILE_ACTION_PENDING = nil
+if sound then
+    sound:Stop()
+    sound:Destroy()
+end
+if ANIMATE and ANIMATE.Parent == nil then
+    ANIMATE.Parent = Character
+end
+if ArtificialHB then
+    ArtificialHB:Destroy()
+end
+if Effects then
+    Effects:Destroy()
+end
+if WEAPONGUI then
+    WEAPONGUI:Destroy()
+end
+_G.NDS_SERVER_ADMIN_UNLOAD = nil
+
 --//=================================\\
 --\\=================================//
-
-
-
-
 
 --//====================================================\\--
 --||			  		 END OF SCRIPT
