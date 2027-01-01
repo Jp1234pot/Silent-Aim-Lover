@@ -658,7 +658,8 @@ do
         end)
     else
         local mt = getRawMetatable(game)
-        local wasReadonly = (isreadonly and isreadonly(mt)) or true
+        local wasReadonly = true
+        if isreadonly then wasReadonly = isreadonly(mt) end
 
         oldNamecall = mt.__namecall
 
