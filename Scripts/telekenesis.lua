@@ -50,9 +50,12 @@ local CFG = {
     FlySpeed       = 65,  FlyBoost = 2.2,
     OwnerPoll      = 0.4,
     PushRadius     = 60,  PushPower = 140,
+    Jitter         = 0.35,   
+    SpinJitter     = 0.45,   
+    WalkFriction   = 0.9,    -- grip when SOLID
 }
 
-local Toggles = { grabAnchored = false, antiFling = true, noclip = false }
+local Toggles = { grabAnchored = false, antiFling = true, noclip = false, solid = false }
 local formation   = "Ring"
 local formationT  = 0
 local spin        = 0
@@ -66,6 +69,13 @@ local flyUpUntil  = 0                           -- JumpRequest grace window
 local flyDown     = false                       -- mobile ^ hold
 local pollAcc     = 0
 local touchAim    = nil
+local pinnedCenter = nil
+local PhysicsService = game:GetService("PhysicsService")
+local SWARM_GROUP = "@Code_me_swarm"
+local groupOK = pcall(function()
+    PhysicsService:CreateCollisionGroup(SWARM_GROUP)
+    PhysicsService:CollisionGroupSetCollidable(SWARM_GROUP, SWARM_GROUP, false)
+end)
 
 -- ══════════════════════════════════════════════════════════════════
 -- helps
@@ -289,10 +299,18 @@ local function grabSwarm()
         box.Color3 = Color3.fromRGB(120, 200, 255)
         box.Parent = p
 
-        holding[i] = {
-            part = p, att = att, ap = ap, ao = ao, box = box,
-            off  = Vector3.new(0, 0, 0), ori = p.CFrame,
-        }
+        -- swarm personality
+    holding[i] = {
+      part = p, att = att, ap = ap, ao = ao, box = box,
+      off = Vector3.new(0, 0, 0), ori = p.CFrame,
+      phase = i * 2.1 + (i * i) % 7,
+      sx = RAND(-50, 50) / 100,
+      sy = RAND(-50, 50) / 100,
+      sz = RAND(-50, 50) / 100,
+    }
+
+    -- solid/walk-ready bits
+    if groupOK then pcall(function() p.CollisionGroup = SWARM_GROUP end) end
     end
 
     notify(("Grabbed %d parts — [%s]"):format(#holding, formation))
@@ -377,6 +395,40 @@ local function reapplyNoclip()
     if Toggles.noclip then task.defer(function() setNoclip(true) end) end
 end
 
+local function setSolid(on)
+    Toggles.solid = on
+    for i = 1, #holding do
+        local e = holding[i]
+        local p = e.part
+        if p and p.Parent then
+            p.CanCollide = on
+            e.ap.RigidityEnabled = on        -- <= the "rock solid" switch
+            e.ao.RigidityEnabled = on
+            if groupOK and on then
+                pcall(function() p.CollisionGroup = SWARM_GROUP end)
+            end
+            pcall(function()
+                p.CustomPhysicalProperties =
+                    PhysicalProperties.new(CFG.Density, on and CFG.WalkFriction or 0.3, 0.5, 3, 1)
+            end)
+        end
+    end
+    notify(on and "SOLID — parts won't collide with each other; walk on them"
+              or  "SOLID off — back to a swarm", 3)
+end
+
+local function pinCenter()
+    if pinnedCenter then
+        pinnedCenter = nil
+        notify("Center unpinned", 2)
+        return
+    end
+    local ray = aimRay()
+    if not ray then return end
+    pinnedCenter = ray.Origin + ray.Direction * dist
+    notify("Center pinned — the swarm stays put; step on it", 3)
+end
+
 -- ══════════════════════════════════════════════════════════════════
 -- FORCE PUSH
 -- ══════════════════════════════════════════════════════════════════
@@ -448,7 +500,8 @@ RunService.RenderStepped:Connect(function(dt)
         local r = (lockTarget and CFG.LockRadius or CFG.Radius)
         local t = formationT + spin
         local lerp = math.min(1, dt * 8)
-
+                if pinnedCenter then center = pinnedCenter end
+               
         if center then
             local alive = 0
             for i = 1, n do
@@ -458,13 +511,32 @@ RunService.RenderStepped:Connect(function(dt)
                     e.ap:Destroy() e.ao:Destroy() e.box:Destroy() e.att:Destroy()
                     holding[i] = nil
                 else
-                    alive = alive + 1                 
+                    alive = alive + 1
                     local target = F.fn(alive, n, r, t)
+
+                    -- swarm wobble
+                    if CFG.Jitter > 0 then
+                        local j, ph = CFG.Jitter, e.phase
+                        target = target + Vector3.new(
+                            math.sin(t * 2.3 + ph)       * j,
+                            math.sin(t * 3.1 + ph * 1.7) * j,
+                            math.sin(t * 1.7 + ph * 0.6) * j)
+                    end
+
                     e.off = e.off:Lerp(target, lerp)
                     local offWorld = F.world and e.off or (camCF * e.off)
                     e.ap.Position = center + offWorld
-                    e.ao.CFrame   = e.ori * CFrame.Angles(0, t, 0)
-                    e.box.Color3  = (ownerOf(p) == player)
+
+                    -- solid → locked flat; swarm → tumbles independently
+                    if Toggles.solid then
+                        e.ao.CFrame = e.ori
+                    else
+                        local k = CFG.SpinJitter
+                        e.ao.CFrame = e.ori * CFrame.Angles(
+                            t * e.sx * k, t * e.sy, t * e.sz * k)
+                    end
+
+                    e.box.Color3 = (ownerOf(p) == player)
                                     and Color3.fromRGB(120, 200, 255)
                                     or  Color3.fromRGB(255, 100, 100)
                 end
@@ -579,6 +651,8 @@ addSlider(GB, "TkParts",  { Text = "Max parts",     Default = CFG.MaxParts,    M
 addSlider(GB, "TkDist",   { Text = "Hold distance", Default = CFG.HoldDist,    Min = CFG.MinHold, Max = CFG.MaxHold, Rounding = 0, Callback = function(v) dist = v end })
 addToggle(GB, "TkAnchored",  { Text = "Grab anchored (local only)", Default = false, Callback = function(v) Toggles.grabAnchored = v end })
 addToggle(GB, "TkAntiFling", { Text = "Anti-fling ballast",         Default = true,  Callback = function(v) Toggles.antiFling = v end })
+addToggle(GB, "TkSolid", { Text = "SOLID (walk on it)", Default = false, Callback = setSolid })
+addKey(GB, "TkPin", { Text = "Pin / unpin center", Default = "B", Callback = pinCenter }, Enum.KeyCode.B)
 
 addButton(FB, "FormRing",   { Text = "Ring",   Func = function() setFormation("Ring")   end, Callback = function() setFormation("Ring")   end })
 addButton(FB, "FormHeart",  { Text = "Heart",  Func = function() setFormation("Heart")  end, Callback = function() setFormation("Heart")  end })
@@ -587,6 +661,11 @@ addSlider(FB, "FormRadius",     { Text = "Formation radius",    Default = CFG.Ra
 addSlider(FB, "FormLockRadius", { Text = "Lock radius (crowd)", Default = CFG.LockRadius, Min = 2, Max = 20,  Rounding = 0, Callback = function(v) CFG.LockRadius = v end })
 addSlider(FB, "FormSpin",       { Text = "Spin speed (Q/E)",    Default = CFG.SpinSpeed,  Min = 0, Max = 10,  Rounding = 1, Callback = function(v) CFG.SpinSpeed = v end })
 addSlider(FB, "FormThrow",      { Text = "Burst power",         Default = CFG.ThrowPower, Min = 20, Max = 400, Rounding = 0, Callback = function(v) CFG.ThrowPower = v end })
+addButton(FB, "FormHelix",    { Text = "Helix",    Func = function() setFormation("Helix")    end, Callback = function() setFormation("Helix")    end })
+addButton(FB, "FormSphere",   { Text = "Sphere",   Func = function() setFormation("Sphere")   end, Callback = function() setFormation("Sphere")   end })
+addButton(FB, "FormWall",     { Text = "Wall",     Func = function() setFormation("Wall")     end, Callback = function() setFormation("Wall")     end })
+addButton(FB, "FormPlatform", { Text = "Platform", Func = function() setFormation("Platform") end, Callback = function() setFormation("Platform") end })
+addSlider(FB, "FormJitter", { Text = "Swarm jitter", Default = CFG.Jitter, Min = 0, Max = 3, Rounding = 2, Callback = function(v) CFG.Jitter = v end })
 
 addKey(MB, "MvFly",    { Text = "Fly toggle", Default = "V", Callback = function() setFly(not flying) end },        Enum.KeyCode.V)
 addKey(MB, "MvNoclip", { Text = "Noclip",     Default = "X", Callback = function() setNoclip(not Toggles.noclip) end }, Enum.KeyCode.X)
@@ -635,6 +714,11 @@ if not TouchMode then
         if k == Enum.KeyCode.One   then setFormation("Ring")
         elseif k == Enum.KeyCode.Two   then setFormation("Heart")
         elseif k == Enum.KeyCode.Three then setFormation("Galaxy")
+        elseif k == Enum.KeyCode.Four  then setFormation("Helix")
+        elseif k == Enum.KeyCode.Five  then setFormation("Sphere")
+        elseif k == Enum.KeyCode.Six   then setFormation("Wall")
+        elseif k == Enum.KeyCode.Seven then setFormation("Platform")
+
         else
             local fn = byKey[k]
             if fn then fn() end
@@ -687,16 +771,28 @@ local function buildTouchPad()
         { "FLY",    function() setFly(not flying) end },
         { "NOCLIP", function() setNoclip(not Toggles.noclip) end },
     }
-    for i, a in ipairs(actions) do
-        button(a[1], UDim2.new(1, -110, 1, colTop + (i - 1) * rowH), UDim2.new(0, 96, 0, 44), a[2])
-    end
-
-    local forms = { { "1 RING", "Ring" }, { "2 HEART", "Heart" }, { "3 GALAXY", "Galaxy" } }
-    for i, f in ipairs(forms) do
-        button(f[1], UDim2.new(0.5, -150 + (i - 1) * 104, 1, -68), UDim2.new(0, 96, 0, 40),
-            function() setFormation(f[2]) end)
-    end
-
+          for i, a in ipairs(actions) do
+     button(a[1], UDim2.new(1, -110, 1, colTop + (i - 1) * rowH), UDim2.new(0, 96, 0, 44), a[2])
+          end
+          button("SOLID", UDim2.new(1, -110, 1, colTop + 7 * rowH), UDim2.new(0, 96, 0, 44),
+            function() setSolid(not Toggles.solid) end)
+          button("PIN",   UDim2.new(1, -110, 1, colTop + 8 * rowH), UDim2.new(0, 96, 0, 44),
+           pinCenter)
+          
+   local forms = {
+            { "1 RING", "Ring" }, { "2 HEART", "Heart" }, { "3 GALAXY", "Galaxy" },
+            { "4 HELIX", "Helix" }, { "5 SPHERE", "Sphere" },
+            { "6 WALL", "Wall" },   { "7 PLATFORM", "Platform" },
+          }
+          for i, f in ipairs(forms) do
+            local cx = (i - 1) % 4
+            local ry = math.floor((i - 1) / 4)
+            button(f[1],
+              UDim2.new(0.5, -210 + cx * 104, 1, -112 + ry * 44),
+              UDim2.new(0, 96, 0, 40),
+              function() setFormation(f[2]) end)
+          end   
+       
     button("◀ SPIN", UDim2.new(0, 12, 1, -180), UDim2.new(0, 88, 0, 44),
         nil, function(down) spinLheld = down end)
     button("SPIN ▶", UDim2.new(0, 12, 1, -132), UDim2.new(0, 88, 0, 44),
@@ -719,4 +815,4 @@ end
 
 notify(TouchMode and
     "Mobile loaded" or
-    "Loaded", 6)
+    "Loaded", 6)2
