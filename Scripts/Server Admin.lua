@@ -321,8 +321,8 @@ end
 function Clerp(a, b, t)
 	local qa = {QuaternionFromCFrame(a)}
 	local qb = {QuaternionFromCFrame(b)}
-	local ax, ay, az = a.x, a.y, a.z
-	local bx, by, bz = b.x, b.y, b.z
+	local ax, ay, az = a.X, a.Y, a.Z
+	local bx, by, bz = b.X, b.Y, b.Z
 	local _t = 1 - t
 	return QuaternionToCFrame(_t * ax + t * bx, _t * ay + t * by, _t * az + t * bz, QuaternionSlerp(qa, qb, t))
 end
@@ -394,7 +394,7 @@ end
 
 function CFrameFromTopBack(at, top, back)
 	local right = top:Cross(back)
-	return CF(at.x, at.y, at.z, right.x, top.x, back.x, right.y, top.y, back.y, right.z, top.z, back.z)
+	return CF(at.X, at.Y, at.Z, right.X, top.X, back.X, right.Y, top.Y, back.Y, right.Z, top.Z, back.Z)
 end
 
 --WACKYEFFECT({EffectType = "", Size = VT(1,1,1), Size2 = VT(0,0,0), Transparency = 0, Transparency2 = 1, CFrame = CF(), MoveToPos = nil, RotationX = 0, RotationY = 0, RotationZ = 0, Material = "Neon", Color = C3(1,1,1), SoundID = nil, SoundPitch = nil, SoundVolume = nil, UseBoomerangMath = false, Boomerang = 0, SizeBoomerang = 0})
@@ -868,13 +868,13 @@ function Screening(Text,FinishesMoveEnd,WaitTillFinished)
 			until ATTACK == false
 		end
 		coroutine.resume(coroutine.create(function()
-			SCREENWELD:Remove()
+			SCREENWELD:Destroy()
 			SCREEN.Anchored = true
 			for i = 1, 5 do
 				Swait()
 				SCREEN.Transparency = SCREEN.Transparency + 0.1/5
 			end
-			SCREEN:Remove()
+			SCREEN:Destroy()
 		end))
 		if FinishesMoveEnd == true then
 			ATTACK = false
@@ -981,7 +981,7 @@ local Hurl = function(targetPosition)
 				Swait()
 				GYRO.CFrame = CF(RootPart.Position,aimPosition)
 			until ATTACK == false
-			GYRO:Remove()
+			GYRO:Destroy()
 		end))
 		local THROWING = true
 		coroutine.resume(coroutine.create(function()
@@ -1034,13 +1034,13 @@ local Hurl = function(targetPosition)
 		THROWING = false
 	end
 	coroutine.resume(coroutine.create(function()
-		SCREENWELD:Remove()
+		SCREENWELD:Destroy()
 		SCREEN.Anchored = true
 		for i = 1, 5 do
 			Swait()
 			SCREEN.Transparency = SCREEN.Transparency + 0.1/5
 		end
-		SCREEN:Remove()
+		SCREEN:Destroy()
 	end))
 	ATTACK = false
 	Rooted = false
@@ -1296,7 +1296,7 @@ while true do
 	end
 	SINE = SINE + CHANGE
 	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).Magnitude
-	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
+	local TORSOVERTICALVELOCITY = RootPart.Velocity.Y
 	local HITFLOOR = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
 	local WALKSPEEDVALUE = 8 / (Humanoid.WalkSpeed / 16)
 	if ANIM == "Walk" and TORSOVELOCITY > 1 then
