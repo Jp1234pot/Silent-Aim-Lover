@@ -1,8 +1,3 @@
-# Full Cheat Suite — Plugged, Wired, Bug-Fixed
-
-One script. Loads Obsidian once, then loads every cheat as an isolated module into **one window** with **shared state**, **LIFO hook unload**, and **panic hotkey**. All fixes from the earlier versions applied.
-
-```lua
 --[=[
   CHEAT SUITE · v2 (loader + all cheats, wired)
   Obsidian HTTP-fetched · Delta Executor · single script
