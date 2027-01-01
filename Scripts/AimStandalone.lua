@@ -49,12 +49,7 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer  = Players.LocalPlayer
 local Camera       = Workspace.CurrentCamera
 
-local getRawMetatable = getrawmetatable
-local setReadOnly     = setreadonly
-local isCaller        = checkcaller
-local hookfunction    = hookfunction
 local mousemoverel   = mousemoverel
-local mousemoveabs   = mousemoveabs
 local now             = os.clock
 local V3              = Vector3.new
 local V2              = Vector2.new
@@ -562,27 +557,6 @@ local Indicator = {} do
     end
     function Indicator.clear()
         for m, h in pairs(live) do if h.Parent then h:Destroy() end live[m] = nil end
-    end
-end
-
---==============================================================
--- cam hooking
---==============================================================
-do
-    if getRawMetatable and setReadOnly and hookmetamethod then
-        local ok, err = pcall(function()
-            local mt = getRawMetatable(game)
-            local oldIndex = mt.__index
-            setReadOnly(mt, false)
-            mt.__index = newcclosure(function(self, key)
-                return oldIndex(self, key)
-            end)
-            setReadOnly(mt, true)
-            onUnload(function()
-                setReadOnly(mt, false); mt.__index = oldIndex; setReadOnly(mt, true)
-            end)
-        end)
-        if not ok then warn("[Aimbot] cam hook skipped:", err) end
     end
 end
 
