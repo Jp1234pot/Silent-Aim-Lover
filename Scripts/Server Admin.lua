@@ -1,38 +1,103 @@
 --[[ ==============================================================
      SHACKLUSTER "Server Admin"  —  converted by gObl00x 
      Modernized, Ported & performance-budgeted by Jp1234pot
+     R6 + R15 aware
      ============================================================== ]]
+print([[
+/========================================\
+||     A C C E S S    G R A N T E D     ||
+\========================================/
+]])
+local Players     = game:GetService("Players")
+local RunService  = game:GetService("RunService")
+local StarterGui  = game:GetService("StarterGui")
+local Workspace   = workspace
+local Debris      = game:GetService("Debris")
+local UserInput   = game:GetService("UserInputService")
 
-local Players        = game:GetService("Players")
-local RunService     = game:GetService("RunService")
-local StarterGui     = game:GetService("StarterGui")
-local Workspace      = workspace
-local Debris         = game:GetService("Debris")
-local UserInput      = game:GetService("UserInputService")
+local Player      = Players.LocalPlayer
 
-local Player         = Players.LocalPlayer
+local IT, CF, VT  = Instance.new, CFrame.new, Vector3.new
+local RAD, C3, UD2 = math.rad, Color3.new, UDim2.new
+local ANG, BRICK  = CFrame.Angles, BrickColor.new
+local COS, SIN    = math.cos, math.sin
+local RAND, FLOOR = math.random, math.floor
 
-local IT, CF, VT     = Instance.new, CFrame.new, Vector3.new
-local RAD, C3, UD2   = math.rad, Color3.new, UDim2.new
-local ANG, BRICK     = CFrame.Angles, BrickColor.new
-local COS, SIN       = math.cos, math.sin
-local RAND, FLOOR    = math.random, math.floor
+-- ════════════════════════
+-- configuration
+-- ════════════════════════
+local CONFIG = {
+    ForceR6OnRespawn = false,   -- true → force R6 for FUTURE respawns
+    R15AxisFix       = true,    -- apply R15 axis correction table
+    R15AxisTune      = {        -- ← skids (yes you) acan tune these if R15 poses look fucked up
+        Root      = CFrame.new(),
+        Neck      = CFrame.new(),
+        RightSh   = ANG(0, RAD(-90), 0),
+        LeftSh    = ANG(0, RAD( 90), 0),
+        RightHip  = ANG(0, RAD( 90), 0),
+        LeftHip   = ANG(0, RAD(-90), 0),
+    },
+}
 
--- -----------------------------------------------------------------
---  notification
--- -----------------------------------------------------------------
-pcall(function()
-    StarterGui:SetCore("SendNotification", {
-        Title = "Jp1234pot",
-        Text  = "Server Admin — edited by Jp1234pot",
-        Icon  = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150",
-        Duration = 10,
-    })
-end)
+if CONFIG.ForceR6OnRespawn then
+    pcall(function()
+        game:GetService("StarterPlayer").SkeletonType = Enum.HumanoidRigType.R6
+    end)
+end
 
--- -----------------------------------------------------------------
--- assets
--- -----------------------------------------------------------------
+-- ════════════════════════
+-- notification
+-- ════════════════════════
+local function Notify(title, text, duration)
+    local ok = pcall(function()
+        StarterGui:SetCore("SendNotification", {
+            Title = title, Text = text, Duration = duration or 10,
+        })
+    end)
+    if ok then return end
+
+    local pg = Player:WaitForChild("PlayerGui")
+    local g = IT("ScreenGui")
+    g.Name = "@Code_me | Notice"; g.ResetOnSpawn = false; g.Parent = pg
+
+    local f = IT("Frame")
+    f.Size = UD2(0, 340, 0, 56)
+    f.Position = UD2(0.5, -170, 0, 16)
+    f.BackgroundColor3 = C3(0.1, 0.1, 0.1)
+    f.BackgroundTransparency = 0.1
+    f.Parent = g
+
+    local l = IT("TextLabel")
+    l.Size = UD2(1, -12, 1, -12); l.Position = UD2(0, 6, 0, 6)
+    l.BackgroundTransparency = 1; l.TextColor3 = C3(1, 1, 1)
+    l.Font = Enum.Font.GothamBold; l.TextSize = 15; l.TextWrapped = true
+    l.Text = title .. " — " .. text
+    l.Parent = f
+
+    task.delay(duration or 10, function()
+        for i = 1, 10 do
+            task.wait(0.05)
+            f.BackgroundTransparency = i / 10
+            l.TextTransparency = i / 10
+        end
+        g:Destroy()
+    end)
+end
+
+local function IsR15(ch)
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    if hum and hum.RigType == Enum.HumanoidRigType.R15 then return true end
+    return ch:FindFirstChild("UpperTorso") ~= nil
+end
+
+-- ════════════════════════
+-- warm welcome
+-- ════════════════════════
+Notify("@Code_me", "Server Admin — modernized by Jp1234pot", 8)
+
+-- ════════════════════════
+-- SOUNDTRACK (degrades gracefully)
+-- ════════════════════════
 local SONG_URL  = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Server%20Admin%20Soundtrack.mp3"
 local SONG_FILE = "Server Admin Soundtrack.mp3"
 local SONGID
@@ -50,9 +115,9 @@ do
     if not SONGID then SONGID = "rbxassetid://0" end
 end
 
--- -----------------------------------------------------------------
+-- ════════════════════════
 -- states
--- -----------------------------------------------------------------
+-- ════════════════════════
 local STATE = {
     AnimSpeed = 3, Frame = 1/60, Speed = 16, DamageMult = 1,
     SINE = 0, ANIM = "Idle",
@@ -68,9 +133,9 @@ WeaponGui.Name = "@Code_me | ServerAdmin"
 WeaponGui.ResetOnSpawn = false
 WeaponGui.Parent = PlayerGui
 
--- -----------------------------------------------------------------
+-- ════════════════════════
 -- heartbeat
--- -----------------------------------------------------------------
+-- ════════════════════════
 local heartbeat = IT("BindableEvent")
 heartbeat.Parent = script
 local tfAcc = 0
@@ -87,24 +152,26 @@ local function Swait(n)
     for _ = 1, n do heartbeat.Event:Wait() end
 end
 
--- -----------------------------------------------------------------
--- character
--- -----------------------------------------------------------------
+-- ════════════════════════
+-- characters
+-- ════════════════════════
 local Character, Humanoid, RootPart, Torso, Head
 local RightArm, LeftArm, RightLeg, LeftLeg
 local RootJoint, Neck, RShoulder, LShoulder, Rhip, Lhip
-local Effects, Soundtrack, Mouse = Player:GetMouse()
+local Effects, Soundtrack
+local Mouse = Player:GetMouse()
+local IS_R15 = false
 local CONNS = {}
 
-local function track(c) CONNS[#CONNS+1] = c; return c end
+local function track(c) CONNS[#CONNS + 1] = c; return c end
 local function clearConns()
     for i = 1, #CONNS do pcall(function() CONNS[i]:Disconnect() end) end
     CONNS = {}
 end
 
--- -----------------------------------------------------------------
+-- ════════════════════════
 -- factories
--- -----------------------------------------------------------------
+-- ════════════════════════
 local function CreatePart(parent, material, transparency, color, name, size, anchor)
     local p = IT("Part")
     p.Anchored = anchor ~= false
@@ -165,13 +232,23 @@ local function CreateLabel(parent, text, size, name)
     return l
 end
 
--- -----------------------------------------------------------------
+-- ════════════════════════
 -- CFrame helpers
--- -----------------------------------------------------------------
+-- ════════════════════════
 local ROOTC0 = CF(0,0,0) * ANG(RAD(-90), 0, RAD(180))
 local NECKC0 = CF(0,1,0) * ANG(RAD(-90), 0, RAD(180))
-local RS0    = CF(-0.5,0,0) * ANG(0,RAD(90),0)
-local LS0    = CF(0.5,0,0)  * ANG(0,RAD(-90),0)
+local RS0    = CF(-0.5,0,0) * ANG(0, RAD(90), 0)
+local LS0    = CF( 0.5,0,0) * ANG(0, RAD(-90), 0)
+
+-- R6 resting C0 / C1 for each joint
+local R6REST = {
+    Root  = { ROOTC0, ROOTC0 },
+    Neck  = { NECKC0, CF(0,-0.5,0) * ANG(RAD(-90),0,RAD(180)) },
+    RSh   = { RS0, CF() },
+    LSh   = { LS0, CF() },
+    RHip  = { CF(1,-1,0) * ANG(0,RAD(90),0),  CF(0.5,1,0)  * ANG(0,RAD(90),0) },
+    LHip  = { CF(-1,-1,0) * ANG(0,RAD(-90),0), CF(-0.5,1,0) * ANG(0,RAD(-90),0) },
+}
 
 local function QFromCF(cf)
     local _,_,_,m00,m01,m02,m10,m11,m12,m20,m21,m22 = cf:GetComponents()
@@ -225,9 +302,35 @@ local function Clerp(a,b,t)
     return QToCF(_t*a.X+t*b.X, _t*a.Y+t*b.Y, _t*a.Z+t*b.Z, QSlerp(qa,qb,t))
 end
 
--- -----------------------------------------------------------------
--- Raycasts
--- -----------------------------------------------------------------
+-- ════════════════════════════════════════════════════
+--  R15 — smth that can speak R6 while writing real R15 C0/C1 (idk the terms they used)
+-- ════════════════════════════════════════════════════
+-- R6 script writes values like  C0 = ROOTC0 * delta
+-- R15 joint is fed:  r15.C0 = r15rest * ax * (r6rest^-1 * value)
+local function WrapJoint(joint, r6c0, r6c1, axis)
+    local r15c0, r15c1 = joint.C0, joint.C1
+    local ax    = axis or CF()
+    local axInv = ax:Inverse()
+    local i60,  i61  = r6c0:Inverse(), r6c1:Inverse()
+    local i15_0, i15_1 = r15c0:Inverse(), r15c1:Inverse()
+
+    return setmetatable({ _j = joint }, {
+        __index = function(t, k)
+            if k == "C0" then return r6c0 * axInv * i15_0 * joint.C0 end
+            if k == "C1" then return r6c1 * i15_1 * joint.C1 end
+            return joint[k]
+        end,
+        __newindex = function(t, k, v)
+            if k == "C0" then joint.C0 = r15c0 * ax * (i60 * v)
+            elseif k == "C1" then joint.C1 = r15c1 * (i61 * v)
+            else joint[k] = v end
+        end,
+    })
+end
+
+-- ══════════════════════════
+-- RAYCASTS
+-- ══════════════════════════
 local DOWN = VT(0,-1,0)
 local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -247,21 +350,21 @@ local function RaycastPos(origin, dir, dist, ignore)
     return r and r.Instance, r and r.Position
 end
 
--- -----------------------------------------------------------------
--- Visual stuff
--- -----------------------------------------------------------------
+-- ══════════════════════════
+-- visual stuff
+-- ══════════════════════════
 local function WackyEffect(t)
-    local etype = t.EffectType or "Sphere"
-    local size  = t.Size or VT(1,1,1)
-    local size2 = t.Size2 or VT(0,0,0)
-    local color = t.Color or C3(1,1,1)
-    local start = t.CFrame or Torso.CFrame
-    local life  = t.Time or 45
+    local etype  = t.EffectType or "Sphere"
+    local size   = t.Size or VT(1,1,1)
+    local size2  = t.Size2 or VT(0,0,0)
+    local color  = t.Color or C3(1,1,1)
+    local start  = t.CFrame or Torso.CFrame
+    local life   = t.Time or 45
     local transp = t.Transparency or 0
-    local dest  = t.MoveToPos
+    local dest   = t.MoveToPos
     local rx, ry, rz = t.RotationX or 0, t.RotationY or 0, t.RotationZ or 0
-    local boom  = t.UseBoomerangMath and true or false
-    local sb    = t.SizeBoomerang or 0
+    local boom   = t.UseBoomerangMath and true or false
+    local sb     = t.SizeBoomerang or 0
 
     task.spawn(function()
         local part = CreatePart(Effects, t.Material or "Neon", transp, color, "Effect", VT(1,1,1), true)
@@ -301,10 +404,10 @@ end
 
 local function Debree(t)
     local location = t.Location or Torso.Position
-    local count = t.Amount or 1
-    local size = t.Size or 1
-    local range = t.Distance or 1
-    local color = t.Color or C3(1,1,1)
+    local count    = t.Amount or 1
+    local size     = t.Size or 1
+    local range    = t.Distance or 1
+    local color    = t.Color or C3(1,1,1)
     task.spawn(function()
         local boulders = {}
         local posCF = CF(location)
@@ -328,9 +431,9 @@ local function Debree(t)
     end)
 end
 
--- -----------------------------------------------------------------
--- combat
--- -----------------------------------------------------------------
+-- ══════════════════════════
+-- COMBAT!!!
+-- ══════════════════════════
 local function ApplyDamage(hum, dmg)
     if dmg <= 0 then return end
     dmg = dmg * STATE.DamageMult
@@ -368,9 +471,9 @@ local function ApplyAoE(position, range, minD, maxD, fling, instakill)
     end
 end
 
--- -----------------------------------------------------------------
--- visuals / intro / abilities
--- -----------------------------------------------------------------
+-- ══════════════════════════
+-- VISUALS / INTRO / ABILITIES
+-- ══════════════════════════
 local GLASSES, GLASSES_WELD
 
 local function BuildGlasses()
@@ -603,9 +706,9 @@ local function UniqueIdle()
     end)
 end
 
--- -----------------------------------------------------------------
--- GUI
--- -----------------------------------------------------------------
+-- ══════════════════════════
+--  GUI
+-- ══════════════════════════
 local ATTACKS = {
     { "Switch ScreenBehaviour", "m" },
     { ";Fling", "z", Fling },
@@ -639,39 +742,88 @@ local function BuildGUI()
 end
 BuildGUI()
 
--- -----------------------------------------------------------------
---  MC binder
--- -----------------------------------------------------------------
-local mainConn, lastHealth, lastFace, floorPoll, currentFloorHit
-local DOWNV = VT(0,-1,0)
-local lastScreenMove = 0
-
-local function SetupCharacter(ch)
-    clearConns()
-    Character  = ch
-    Humanoid   = ch:WaitForChild("Humanoid")
-    RootPart   = ch:WaitForChild("HumanoidRootPart")
+-- ══════════════════════════
+-- RIG BINDERS
+-- ══════════════════════════
+local function BindR6(ch)
     Torso      = ch:WaitForChild("Torso")
     Head       = ch:WaitForChild("Head")
     RightArm   = ch:WaitForChild("Right Arm")
     LeftArm    = ch:WaitForChild("Left Arm")
     RightLeg   = ch:WaitForChild("Right Leg")
     LeftLeg    = ch:WaitForChild("Left Leg")
+
     RootJoint  = RootPart:WaitForChild("RootJoint")
     Neck       = Torso:WaitForChild("Neck")
     RShoulder  = Torso:WaitForChild("Right Shoulder")
     LShoulder  = Torso:WaitForChild("Left Shoulder")
     Rhip       = Torso:WaitForChild("Right Hip")
     Lhip       = Torso:WaitForChild("Left Hip")
+end
 
-    Effects    = IT("Folder"); Effects.Name = "Effects"; Effects.Parent = ch
+local function BindR15(ch)
+    local Upper = ch:WaitForChild("UpperTorso")
+    local Lower = ch:WaitForChild("LowerTorso")
 
+    Torso      = Upper
+    Head       = ch:WaitForChild("Head")
+    RightArm   = ch:WaitForChild("RightUpperArm")
+    LeftArm    = ch:WaitForChild("LeftUpperArm")
+    RightLeg   = ch:WaitForChild("RightUpperLeg")
+    LeftLeg    = ch:WaitForChild("LeftUpperLeg")
+
+    local T = CONFIG.R15AxisFix and CONFIG.R15AxisTune or {
+        Root = CF(), Neck = CF(), RightSh = CF(), LeftSh = CF(),
+        RightHip = CF(), LeftHip = CF(),
+    }
+
+    RootJoint  = WrapJoint(Lower:WaitForChild("Root"),          R6REST.Root[1], R6REST.Root[2], T.Root)
+    Neck       = WrapJoint(Upper:WaitForChild("Neck"),          R6REST.Neck[1], R6REST.Neck[2], T.Neck)
+    RShoulder  = WrapJoint(Upper:WaitForChild("RightShoulder"), R6REST.RSh[1],  R6REST.RSh[2],  T.RightSh)
+    LShoulder  = WrapJoint(Upper:WaitForChild("LeftShoulder"),  R6REST.LSh[1],  R6REST.LSh[2],  T.LeftSh)
+    Rhip       = WrapJoint(Lower:WaitForChild("RightHip"),      R6REST.RHip[1], R6REST.RHip[2], T.RightHip)
+    Lhip       = WrapJoint(Lower:WaitForChild("LeftHip"),       R6REST.LHip[1], R6REST.LHip[2], T.LeftHip)
+end
+
+-- ══════════════════════════
+--  MAIN CHARACTER BINDER
+-- ══════════════════════════
+local mainConn, lastHealth, lastFace
+local floorPoll = 0
+local currentFloorHit = nil
+local lastScreenMove = 0
+local R15_WARNED = false
+
+local function SetupCharacter(ch)
+    clearConns()
+
+    Character = ch
+    Humanoid  = ch:WaitForChild("Humanoid")
+    RootPart  = ch:WaitForChild("HumanoidRootPart")
+    IS_R15    = IsR15(ch)
+
+    if IS_R15 then
+        BindR15(ch)
+        if not R15_WARNED then
+            R15_WARNED = true
+            Notify("@Code_me | R6 Notice",
+                "R15 detected — running via the R15 shim. Poses are approximate; switch to R6 for 100% fidelity.",
+                12)
+        end
+    else
+        BindR6(ch)
+    end
+
+    Effects = IT("Folder"); Effects.Name = "Effects"; Effects.Parent = ch
+
+    -- reset per-character state
     STATE.GUISTEXT, STATE.SCREENS, STATE.SCREENWELDS = {}, {}, {}
     STATE.SINE = 0; STATE.ANIM = "Idle"
     STATE.ATTACK = false; STATE.ROOTED = false; STATE.INTRO = false
     STATE.LITTLEIDLE = false; STATE.MOVINGSCREENS = false
     GLASSES, GLASSES_WELD = nil, nil
 
+    -- soundtrack on the fresh root
     if Soundtrack then Soundtrack:Destroy() end
     Soundtrack = IT("Sound"); Soundtrack.Name = "Soundtrack"
     Soundtrack.SoundId = SONGID
@@ -679,6 +831,7 @@ local function SetupCharacter(ch)
     Soundtrack.Looped = true
     Soundtrack.Parent = RootPart
 
+    -- keybinds
     track(Mouse.KeyDown:Connect(function(k)
         local key = k:lower()
         if key == "m" then STATE.SC = not STATE.SC; return end
@@ -697,11 +850,11 @@ local function SetupCharacter(ch)
         end
     end))
 
-    -- first-frame floor
+    -- prime first-frame state
     currentFloorHit = FloorHit(4)
-    floorPoll = 0
-    lastHealth = nil
-    lastFace = nil
+    floorPoll   = 0
+    lastHealth  = nil
+    lastFace    = nil
     local frameAcc = 0
 
     if mainConn then mainConn:Disconnect() end
@@ -715,33 +868,37 @@ local function SetupCharacter(ch)
         local v = RootPart.Velocity
         local torsoVel = (v * VT(1,0,1)).Magnitude
         local vertVel  = v.Y
+
         floorPoll = (floorPoll + 1) % 4
         if floorPoll == 0 then currentFloorHit = FloorHit(4) end
+
         local wsv = 8 / (Humanoid.WalkSpeed / 16)
 
+        -- C1
         if STATE.ANIM == "Walk" and torsoVel > 1 then
             RootJoint.C1 = Clerp(RootJoint.C1, ROOTC0 * CF(0,0,0.1*COS(STATE.SINE/(wsv/2))), 2*(Humanoid.WalkSpeed/16)/STATE.AnimSpeed)
-            Neck.C1 = Clerp(Neck.C1, CF(0,-0.5,0) * ANG(RAD(-90),0,RAD(180)) * ANG(0,0,-Head.RotVelocity.Y/30), 0.2*(Humanoid.WalkSpeed/16)/STATE.AnimSpeed)
-            Rhip.C1 = Clerp(Rhip.C1, CF(0.5, 0.875 - 0.125*SIN(STATE.SINE/wsv) - 0.15*COS(STATE.SINE/wsv*2), 0.25*SIN(STATE.SINE/wsv)) * ANG(0,RAD(90),0) * ANG(0,0,RAD(10+50*COS(STATE.SINE/wsv))), 0.6/STATE.AnimSpeed)
-            Lhip.C1 = Clerp(Lhip.C1, CF(-0.5, 0.875 + 0.125*SIN(STATE.SINE/wsv) - 0.15*COS(STATE.SINE/wsv*2), -0.25*SIN(STATE.SINE/wsv)) * ANG(0,RAD(-90),0) * ANG(0,0,RAD(-10+50*COS(STATE.SINE/wsv))), 0.6/STATE.AnimSpeed)
+            Neck.C1      = Clerp(Neck.C1, CF(0,-0.5,0) * ANG(RAD(-90),0,RAD(180)) * ANG(0,0,-Head.RotVelocity.Y/30), 0.2*(Humanoid.WalkSpeed/16)/STATE.AnimSpeed)
+            Rhip.C1      = Clerp(Rhip.C1, CF(0.5, 0.875 - 0.125*SIN(STATE.SINE/wsv) - 0.15*COS(STATE.SINE/wsv*2), 0.25*SIN(STATE.SINE/wsv)) * ANG(0,RAD(90),0) * ANG(0,0,RAD(10+50*COS(STATE.SINE/wsv))), 0.6/STATE.AnimSpeed)
+            Lhip.C1      = Clerp(Lhip.C1, CF(-0.5, 0.875 + 0.125*SIN(STATE.SINE/wsv) - 0.15*COS(STATE.SINE/wsv*2), -0.25*SIN(STATE.SINE/wsv)) * ANG(0,RAD(-90),0) * ANG(0,0,RAD(-10+50*COS(STATE.SINE/wsv))), 0.6/STATE.AnimSpeed)
         else
             RootJoint.C1 = Clerp(RootJoint.C1, ROOTC0, 0.2/STATE.AnimSpeed)
-            Neck.C1 = Clerp(Neck.C1, CF(0,-0.5,0) * ANG(RAD(-90),0,RAD(180)), 0.2/STATE.AnimSpeed)
-            Rhip.C1 = Clerp(Rhip.C1, CF(0.5,1,0) * ANG(0,RAD(90),0), 0.7/STATE.AnimSpeed)
-            Lhip.C1 = Clerp(Lhip.C1, CF(-0.5,1,0) * ANG(0,RAD(-90),0), 0.7/STATE.AnimSpeed)
+            Neck.C1      = Clerp(Neck.C1, CF(0,-0.5,0) * ANG(RAD(-90),0,RAD(180)), 0.2/STATE.AnimSpeed)
+            Rhip.C1      = Clerp(Rhip.C1, CF(0.5,1,0) * ANG(0,RAD(90),0), 0.7/STATE.AnimSpeed)
+            Lhip.C1      = Clerp(Lhip.C1, CF(-0.5,1,0) * ANG(0,RAD(-90),0), 0.7/STATE.AnimSpeed)
         end
 
+        -- state machine 
         if vertVel > 1 and currentFloorHit == nil then
             STATE.ANIM = "Jump"
             if not STATE.ATTACK then
                 RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * ANG(RAD(-5),0,0), 1/STATE.AnimSpeed)
-                Neck.C0 = Clerp(Neck.C0, NECKC0 * ANG(RAD(-25),0,0), 1/STATE.AnimSpeed)
+                Neck.C0      = Clerp(Neck.C0, NECKC0 * ANG(RAD(-25),0,0), 1/STATE.AnimSpeed)
             end
         elseif vertVel < -1 and currentFloorHit == nil then
             STATE.ANIM = "Fall"
             if not STATE.ATTACK then
                 RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * ANG(RAD(15),0,0), 1/STATE.AnimSpeed)
-                Neck.C0 = Clerp(Neck.C0, NECKC0 * ANG(RAD(15),0,0), 1/STATE.AnimSpeed)
+                Neck.C0      = Clerp(Neck.C0, NECKC0 * ANG(RAD(15),0,0), 1/STATE.AnimSpeed)
             end
         elseif torsoVel < 1 and currentFloorHit ~= nil then
             STATE.ANIM = "Idle"
@@ -751,23 +908,25 @@ local function SetupCharacter(ch)
                     UniqueIdle()
                 elseif not STATE.LITTLEIDLE then
                     RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(-0.04*COS(STATE.SINE/24), 0, 0.05*COS(STATE.SINE/12)) * ANG(0, RAD(-2.5*COS(STATE.SINE/24)), 0), 1/STATE.AnimSpeed)
-                    Neck.C0 = Clerp(Neck.C0, NECKC0 * ANG(RAD(3 - 7*COS(STATE.SINE/12)),0,0), 1/STATE.AnimSpeed)
+                    Neck.C0      = Clerp(Neck.C0, NECKC0 * ANG(RAD(3 - 7*COS(STATE.SINE/12)),0,0), 1/STATE.AnimSpeed)
                     RShoulder.C0 = Clerp(RShoulder.C0, CF(1.1, 0.35 + 0.1*COS(STATE.SINE/12), 0.2) * ANG(RAD(-45 - 1.5*COS(STATE.SINE/12)),0,RAD(-45)) * ANG(0,RAD(25),0) * RS0, 1/STATE.AnimSpeed)
                     LShoulder.C0 = Clerp(LShoulder.C0, CF(-1.1, 0.35 + 0.1*COS(STATE.SINE/12), 0.2) * ANG(RAD(-44 - 1.5*COS(STATE.SINE/12)),0,RAD(45)) * ANG(0,RAD(-25),0) * LS0, 1/STATE.AnimSpeed)
-                    Rhip.C0 = Clerp(Rhip.C0, CF(1, -1 + 0.035*COS(STATE.SINE/24) - 0.05*COS(STATE.SINE/12), 0) * ANG(0,RAD(85),0) * ANG(RAD(-2 - 2.5*COS(STATE.SINE/24)),0,0), 1/STATE.AnimSpeed)
-                    Lhip.C0 = Clerp(Lhip.C0, CF(-1, -1 - 0.035*COS(STATE.SINE/24) - 0.05*COS(STATE.SINE/12), 0) * ANG(0,RAD(-85),0) * ANG(RAD(-2 + 2.5*COS(STATE.SINE/24)),0,0), 1/STATE.AnimSpeed)
+                    Rhip.C0      = Clerp(Rhip.C0, CF(1, -1 + 0.035*COS(STATE.SINE/24) - 0.05*COS(STATE.SINE/12), 0) * ANG(0,RAD(85),0) * ANG(RAD(-2 - 2.5*COS(STATE.SINE/24)),0,0), 1/STATE.AnimSpeed)
+                    Lhip.C0      = Clerp(Lhip.C0, CF(-1, -1 - 0.035*COS(STATE.SINE/24) - 0.05*COS(STATE.SINE/12), 0) * ANG(0,RAD(-85),0) * ANG(RAD(-2 + 2.5*COS(STATE.SINE/24)),0,0), 1/STATE.AnimSpeed)
                 end
             end
         elseif torsoVel > 1 and currentFloorHit ~= nil then
             STATE.ANIM = "Walk"
             if not STATE.ATTACK then
                 RootJoint.C0 = Clerp(RootJoint.C0, ROOTC0 * CF(0,0,-0.05) * ANG(RAD(5),0,RAD(-7*COS(STATE.SINE/wsv))), 1/STATE.AnimSpeed)
-                Neck.C0 = Clerp(Neck.C0, NECKC0 * ANG(RAD(5 - 1*SIN(STATE.SINE/(wsv/2))),0,RAD(7*COS(STATE.SINE/wsv))), 1/STATE.AnimSpeed)
+                Neck.C0      = Clerp(Neck.C0, NECKC0 * ANG(RAD(5 - 1*SIN(STATE.SINE/(wsv/2))),0,RAD(7*COS(STATE.SINE/wsv))), 1/STATE.AnimSpeed)
             end
         end
 
+        -- change-detected properties
         local wantSpeed = STATE.ROOTED and 0 or STATE.Speed
         if Humanoid.WalkSpeed ~= wantSpeed then Humanoid.WalkSpeed = wantSpeed end
+
         if STATE.ROOTED and Humanoid.JumpPower ~= 0 then
             Humanoid.JumpPower = 0
             Humanoid.Jump = false
@@ -786,11 +945,13 @@ local function SetupCharacter(ch)
             lastFace = "rbxassetid://62682458"
         end
 
+        -- one-time intro
         if not STATE.INTRO and not STATE.ATTACK then
             STATE.INTRO = true
             task.spawn(Intro)
         end
 
+        -- screens: flicker + behaviour
         for i = 1, #STATE.SCREENS do
             STATE.SCREENS[i].Transparency = RAND(90,99)/100
         end
@@ -814,6 +975,7 @@ local function SetupCharacter(ch)
             end
         end
 
+        -- HUD text
         for i = 1, #STATE.GUISTEXT do
             local tx = STATE.GUISTEXT[i]
             if i == 1 then tx.Text = "SERVER STATS;"
@@ -835,6 +997,9 @@ local function SetupCharacter(ch)
     end))
 end
 
+-- ═════════════════════════════
+-- drivers
+-- ═════════════════════════════
 local function bind(ch)
     task.spawn(function() SetupCharacter(ch) end)
 end
@@ -845,3 +1010,7 @@ Player.CharacterAdded:Connect(bind)
 Player.AncestryChanged:Connect(function(_, p)
     if not p then clearConns() end
 end)
+
+--/========================================\--
+--||        S E R V E R   A D M I N       ||--
+--\========================================/--
