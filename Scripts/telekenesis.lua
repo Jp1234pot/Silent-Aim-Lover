@@ -815,4 +815,4 @@ end
 
 notify(TouchMode and
     "Mobile loaded" or
-    "Loaded", 6)2
+    "Loaded", 6)
