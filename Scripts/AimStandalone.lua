@@ -499,6 +499,7 @@ local FOVOverlay = {} do
     local lastHash = -1
     local accum = 0
     local overlayDt = 1 / CFG.OverlayHz
+    local function cfgHash() return CFG.FOV * 13 end
 
     function FOVOverlay.update(dt)
         if not CFG.ShowFOV then
@@ -522,8 +523,6 @@ local FOVOverlay = {} do
             lastHash = hash
         end
     end
-
-    function cfgHash() return CFG.FOV * 13 end
 
     function FOVOverlay.destroy()
         if gui then gui:Destroy() end
@@ -594,6 +593,9 @@ local accum = 0
 local INPUT_DT = 1 / CFG.UpdateHz
 local function step(dt)
     if State.disabled then return end
+    local currentCamera = Workspace.CurrentCamera
+    if not currentCamera then return end
+    Camera = currentCamera
     FOVOverlay.update(dt)
     accum = accum + dt
     if accum < INPUT_DT then return end
@@ -844,20 +846,20 @@ perfGB:AddSlider("VisMs", {
 })
 
 local hkGB = Tabs.Perf:AddRightGroupbox("Hotkeys")
-hkGB:AddKeybind("KeyToggle", {
+hkGB:AddKeyPicker("KeyToggle", {
     Text = "Toggle Aimbot", Mode = "Toggle",
     Default = CFG.KeyToggle,
-    Callback = function(v) CFG.KeyToggle = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyToggle = keyCode and keyCode.Name or "E" end,
 })
-hkGB:AddKeybind("KeyOverlay", {
+hkGB:AddKeyPicker("KeyOverlay", {
     Text = "Toggle FOV Ring", Mode = "Toggle",
     Default = CFG.KeyOverlay,
-    Callback = function(v) CFG.KeyOverlay = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyOverlay = keyCode and keyCode.Name or "F2" end,
 })
-hkGB:AddKeybind("KeyPanic", {
+hkGB:AddKeyPicker("KeyPanic", {
     Text = "Panic (disable)", Mode = "Toggle",
     Default = CFG.KeyPanic,
-    Callback = function(v) CFG.KeyPanic = v.Name end,
+    ChangedCallback = function(keyCode) CFG.KeyPanic = keyCode and keyCode.Name or "F4" end,
 })
 
 -- INFO TAB

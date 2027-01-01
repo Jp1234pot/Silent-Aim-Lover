@@ -288,7 +288,8 @@ local function startFling(target)
 
     local dir = (target.Position - root.Position)
     if dir.Magnitude < 0.01 then
-        dir = Camera.CFrame.LookVector
+        local camera = Workspace.CurrentCamera
+        dir = camera and camera.CFrame.LookVector or V3(0, 0, -1)
     else
         dir = dir.Unit
     end
@@ -436,10 +437,10 @@ f2:AddSlider("Pulses", {
     Default = CFG.NumPulses,
     Callback = function(v) CFG.NumPulses = v end,
 })
-f2:AddKeybind("Key", {
+f2:AddKeyPicker("Key", {
     Text = "Fling key", Mode = "Toggle",
     Default = CFG.Key,
-    Callback = function(v) CFG.Key = v.Name end,
+    ChangedCallback = function(keyCode) CFG.Key = keyCode and keyCode.Name or "R" end,
 })
 f2:AddButton({
     Text = "FLING!!!",

@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UserInput  = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Workspace  = workspace
+local RAND = math.random
 
 local player    = Players.LocalPlayer
 local TouchMode = UserInput.TouchEnabled and not UserInput.KeyboardEnabled
@@ -675,7 +676,6 @@ addSlider(MB, "MvBoost", { Text = "Boost (Shift)",  Default = CFG.FlyBoost, Min 
 if ThemeManager then
     pcall(function()
         ThemeManager:SetLibrary(Library)
-        ThemeManager:IgnoreThemeSettings()
         ThemeManager:SetFolder("@Code_me")
         ThemeManager:ApplyToTab(Tabs.Settings)
     end)
@@ -683,7 +683,8 @@ end
 if SaveManager then
     pcall(function()
         SaveManager:SetLibrary(Library)
-        SaveManager:IgnoreConfigWB({})
+        SaveManager:IgnoreThemeSettings()
+        SaveManager:SetIgnoreIndexes({})
         SaveManager:SetFolder("@Code_me/configs")
         SaveManager:BuildConfigSection(Tabs.Settings)
         SaveManager:LoadAutoloadConfig()

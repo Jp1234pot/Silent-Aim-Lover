@@ -481,18 +481,25 @@ addInstaller(function()
         local mt = getRawMetatable and getRawMetatable(game)
         if mt and setReadOnly then
             local oldIndex = mt.__index
-            local wasReadonly = (isreadonly and isreadonly(mt)) or true
+            local wasReadonly = true
+            if isreadonly then wasReadonly = isreadonly(mt) end
             setReadOnly(mt, false)
             mt.__index = wrapC(mouseIndexHandler(oldIndex))
             setReadOnly(mt, wasReadonly)
             registerUnhook(function()
-                setReadOnly(mt, false); mt.__index = oldIndex; setReadOnly(mt, wasReadonly)
+                setReadOnly(mt, false)
+                mt.__index = oldIndex
+                setReadOnly(mt, wasReadonly)
             end)
         elseif hookMM then
             local oldIndex
             oldIndex = hookMM(game, "__index", wrapC(mouseIndexHandler(
                 function(s, k) return oldIndex(s, k) end)))
-            registerUnhook(function() end)
+            registerUnhook(function()
+                if oldIndex then
+                    pcall(hookMM, game, "__index", oldIndex)
+                end
+            end)
         else
             error("no metatable hooking available")
         end
@@ -504,7 +511,7 @@ end)
 -- Workspace rays + camera rays + remotes
 -- One shared __namecall hook; no direct Instance method assignment
 --==============================================================
-do
+addInstaller(function()
     local oldNamecall
 
     local namecallHook = wrapC(function(self, ...)
@@ -673,8 +680,7 @@ do
             setReadOnly(mt, wasReadonly)
         end)
     end
-end
-
+end)
 local function startAll()
     if hooked then return end
     hooked = true

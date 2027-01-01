@@ -219,8 +219,8 @@ g1:AddSlider("F_Spd", { Text = "Speed", Min = 20, Max = 400, Rounding = 0, Defau
   Callback = function(v) CFG.speed = v end })
 g1:AddSlider("F_VSpd", { Text = "Vertical Speed", Min = 10, Max = 300, Rounding = 0, Default = CFG.vspeed,
   Callback = function(v) CFG.vspeed = v end })
-g1:AddKeybind("F_Key", { Text = "Toggle Key", Mode = "Toggle", Default = CFG.key,
-  Callback = function(v) CFG.key = v.Name end })
+g1:AddKeyPicker("F_Key", { Text = "Toggle Key", Mode = "Toggle", Default = CFG.key,
+  ChangedCallback = function(keyCode) CFG.key = keyCode and keyCode.Name or "F" end })
 
 local g2 = tab:AddRightGroupbox("Pose")
 g2:AddDropdown("F_Pose", { Text = "Style", Values = { "Auto", "Retro", "Armor", "None" },
