@@ -120,8 +120,8 @@ local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
-local ANIMATOR = Humanoid.Animator
-local ANIMATE = Character.Animate
+local ANIMATOR = Humanoid:WaitForChild("Animator")
+local ANIMATE = Character:WaitForChild("Animate")
 local UNANCHOR = true
 local SC = false
 
@@ -172,7 +172,7 @@ end)
 --\\=================================//
 
 function Raycast(POSITION, DIRECTION, RANGE, IGNOREDECENDANTS)
-	return workspace:FindPartOnRay(Ray.new(POSITION, DIRECTION.unit * RANGE), IGNOREDECENDANTS)
+	return workspace:FindPartOnRay(Ray.new(POSITION, DIRECTION.Unit * RANGE), IGNOREDECENDANTS)
 end
 
 function PositiveAngle(NUMBER)
@@ -219,7 +219,6 @@ end
 
 function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRICKCOLOR, NAME, SIZE, ANCHOR)
 	local NEWPART = IT("Part")
-	NEWPART.formFactor = FORMFACTOR
 	NEWPART.Reflectance = REFLECTANCE
 	NEWPART.Transparency = TRANSPARENCY
 	NEWPART.CanCollide = false
@@ -544,7 +543,7 @@ end
 Debris = game:GetService("Debris")
 
 function CastProperRay(StartPos, EndPos, Distance, Ignore)
-	local DIRECTION = CF(StartPos,EndPos).lookVector
+	local DIRECTION = CF(StartPos,EndPos).LookVector
 	local Ignore = ((type(Ignore) == "table" and Ignore) or {Ignore})
 	return game:GetService("Workspace"):FindPartOnRayWithIgnoreList(Ray.new(StartPos, DIRECTION * Distance), Ignore)
 end
@@ -581,7 +580,7 @@ function Debree(Table)
 				local BOULDER = CreatePart(3, workspace, Texture, 0, 0, BRICKC("Pearl"), "Debree", ScaleVector, false)
 				BOULDER.CanCollide = true
 				BOULDER.CFrame = LOCATION*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))
-				BOULDER.Velocity = CF(BOULDER.Position-VT(0,4,0),BOULDER.CFrame*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))*CF(0,5,0).p).lookVector*MRANDOM(Fling-(Fling/1.5),Fling+(Fling/1.5))
+				BOULDER.Velocity = CF(BOULDER.Position-VT(0,4,0),BOULDER.CFrame*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))*CF(0,5,0).p).LookVector*MRANDOM(Fling-(Fling/1.5),Fling+(Fling/1.5))
 				BOULDER.Color = Coloration
 				table.insert(Boulders,BOULDER)
 			end
@@ -661,8 +660,8 @@ function ApplyAoE(POSITION,RANGE,MINDMG,MAXDMG,FLING,INSTAKILL)
 							for _, c in pairs(CHILD:GetChildren()) do
 								if c:IsA("BasePart") then
 									local bv = Instance.new("BodyVelocity") 
-									bv.maxForce = Vector3.new(1e9, 1e9, 1e9)
-									bv.velocity = CF(POSITION,TORSO.Position).lookVector*FLING
+									bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+									bv.Velocity = CF(POSITION,TORSO.Position).LookVector*FLING
 									bv.Parent = c
 									Debris:AddItem(bv,0.05)
 								end
@@ -688,7 +687,7 @@ function IntroThing()
     local TOUCH_INTRO_CONN
     local function finishIntro()
         if INTRO_FINISHED then return end
-		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
+		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
 		if HITFLOOR then
             INTRO_FINISHED = true
             if CONNECT then CONNECT:Disconnect() end
@@ -891,7 +890,7 @@ local Fling = function()
 	wait(0.25)
 	RightShoulder.C0 = RightShoulder.C0 * CF(0,-0.12,0)
 	CreateSound(138204323, RightArm, 2, 1.3, false)
-	local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
+	local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
 	if HITFLOOR then
 		Debree({Delay = 4,Variant = "Ring",Location = HITPOS,Color = HITFLOOR.Color,Size = 4,Distance = 75,Material = HITFLOOR.Material,Scatter = 1,Amount = MRANDOM(75,85),DebreeCount = 8})
 	end
@@ -946,7 +945,7 @@ local Hurl = function(targetPosition)
 	end))
 	for i = 1, 12 do
 		local SPOT = CF(RootPart.Position) * ANGLES(RAD(0), RAD(MRANDOM(0,360)), RAD(0)) * CF(0,0,MRANDOM(4,15))
-		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
+		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
 		if HITFLOOR then
 			coroutine.resume(coroutine.create(function()
 				local BOULDER = CreatePart(3, Effects, HITFLOOR.Material, 0, 0, BRICKC("Cyan"), "Debree", VT(1,1,1)*(MRANDOM(5,25)/10), true)
@@ -1007,7 +1006,7 @@ local Hurl = function(targetPosition)
 					Swait()
 					for i = 1, 4 do
 						ROCK.CFrame = ROCK.CFrame * CF(0,0,-ROCK.Size.Z/2)
-						local HIT,POS,NORMAL = Raycast(ROCK.Position,ROCK.CFrame.lookVector,ROCK.Size.Z/1.5,Character)
+						local HIT,POS,NORMAL = Raycast(ROCK.Position,ROCK.CFrame.LookVector,ROCK.Size.Z/1.5,Character)
 						if HIT then
 							KILL = true
 							CreateSound(174580476, ROCK, 2, 1.6, false)
@@ -1184,7 +1183,6 @@ local ULTIMATE = 2097545381
 
 local ATTACKS = {{"Switch ScreenBehaviour","m",nil,function() SC = not SC end},{";Fling","z",AOE,Fling},{";TpTo","x",BODY,TpTo},{";Hurl","c",PROJECTILE,Hurl},{";Kill","v",MOUSE,Kill}}
 local GUIS = {}
-local MOBILE_ACTION_PENDING = nil
 local TOUCH = UserInputService.TouchEnabled
 
 for i = 1, #ATTACKS do
@@ -1297,9 +1295,9 @@ while true do
 	    v:Stop();
 	end
 	SINE = SINE + CHANGE
-	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
+	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).Magnitude
 	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
-	local HITFLOOR = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
+	local HITFLOOR = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
 	local WALKSPEEDVALUE = 8 / (Humanoid.WalkSpeed / 16)
 	if ANIM == "Walk" and TORSOVELOCITY > 1 then
 		RootJoint.C1 = Clerp(RootJoint.C1, ROOTC0 * CF(0, 0, 0.1 * COS(SINE / (WALKSPEEDVALUE/2))) * ANGLES(RAD(0), RAD(0), RAD(0)), 2 * (Humanoid.WalkSpeed / 16) / Animation_Speed)
