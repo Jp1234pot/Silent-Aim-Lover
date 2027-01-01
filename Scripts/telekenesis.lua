@@ -21,11 +21,9 @@ local Library, ThemeManager, SaveManager
 do
     local ok
     ok, Library = pcall(function() return loadstring(game:HttpGet(repo .. "Library.lua"))() end)
-    if not ok or not Library then
-        local function proxy()
-            return setmetatable({}, { __index = function() return function() return {} end end })
-        end
-        Library = proxy()
+    if not ok or type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
+        warn("[Telekinesis] Obsidian failed to load; aborting.")
+        return
     end
     if ok then
         local okT, T = pcall(function() return loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))() end)
@@ -63,6 +61,13 @@ local spin        = 0
 local spinLheld, spinRheld = false, false      -- mobile spin hold flags
 local dist        = CFG.HoldDist
 local holding     = {}
+local connections = {}
+local touchGui    = nil
+local unloaded    = false
+local function track(conn)
+    connections[#connections + 1] = conn
+    return conn
+end
 local lockTarget  = nil
 local flying      = false
 local flyAtt, flyVel
@@ -218,14 +223,24 @@ local function releaseAll(throw)
     for i = 1, #list do
         local e = list[i]
         local p = e.part
-        if e.ap  then e.ap:Destroy()  end
-        if e.ao  then e.ao:Destroy()  end
+        if e.ap then e.ap:Destroy() end
+        if e.ao then e.ao:Destroy() end
         if e.box then e.box:Destroy() end
         if e.att then e.att:Destroy() end
-        if ray and p and p.Parent then
-            pcall(function()
-                p.AssemblyLinearVelocity = ray.Direction * CFG.ThrowPower
-            end)
+        if p and p.Parent then
+            if ray and not (e.original and e.original.Anchored) then
+                pcall(function()
+                    p.AssemblyLinearVelocity = ray.Direction * CFG.ThrowPower
+                end)
+            end
+            if e.original then
+                pcall(function()
+                    p.CanCollide = e.original.CanCollide
+                    p.CustomPhysicalProperties = e.original.CustomPhysicalProperties
+                    p.CollisionGroup = e.original.CollisionGroup
+                    p.Anchored = e.original.Anchored
+                end)
+            end
         end
     end
 end
@@ -262,6 +277,12 @@ local function grabSwarm()
 
     for i = 1, #parts do
         local p = parts[i]
+        local original = {
+            Anchored = p.Anchored,
+            CanCollide = p.CanCollide,
+            CollisionGroup = p.CollisionGroup,
+            CustomPhysicalProperties = p.CustomPhysicalProperties,
+        }
         if p.Anchored then p.Anchored = false end
         claimOwner(p)
 
@@ -302,7 +323,7 @@ local function grabSwarm()
 
         -- swarm personality
     holding[i] = {
-      part = p, att = att, ap = ap, ao = ao, box = box,
+      part = p, att = att, ap = ap, ao = ao, box = box, original = original,
       off = Vector3.new(0, 0, 0), ori = p.CFrame,
       phase = i * 2.1 + (i * i) % 7,
       sx = RAND(-50, 50) / 100,
@@ -352,12 +373,20 @@ local function clearLock() lockTarget = nil; notify("Lock cleared", 2) end
 -- 🕊️ 
 -- ══════════════════════════════════════════════════════════════════
 local function setFly(on)
+    if not on then
+        flying = false
+        if flyVel then flyVel:Destroy(); flyVel = nil end
+        if flyAtt then flyAtt:Destroy(); flyAtt = nil end
+        flyDown = false
+        return
+    end
+
     local char = player.Character
     local hum  = char and char:FindFirstChildOfClass("Humanoid")
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not hum or not root then return end
 
-    flying = on
+    flying = true
     if on then
         if not flyAtt then flyAtt = Instance.new("Attachment"); flyAtt.Name = "@Code_me_fly" end
         flyAtt.Parent = root
@@ -372,16 +401,12 @@ local function setFly(on)
 
         notify(TouchMode and "Fly ON — thumbstick + jump (▲), ▼ to sink"
                       or  "Fly ON — WASD / Space / Ctrl / Shift", 3)
-    else
-        if flyVel then flyVel:Destroy() flyVel = nil end
-        if flyAtt then flyAtt:Destroy() flyAtt = nil end
-        flyDown = false
     end
 end
 
-UserInput.JumpRequest:Connect(function()
+track(UserInput.JumpRequest:Connect(function()
     if flying then flyUpUntil = os.clock() + 0.12 end
-end)
+end))
 
 local function setNoclip(on)
     Toggles.noclip = on
@@ -464,7 +489,7 @@ end
 -- ══════════════════════════════════════════════════════════════════
 -- IDK
 -- ══════════════════════════════════════════════════════════════════
-RunService.RenderStepped:Connect(function(dt)
+track(RunService.RenderStepped:Connect(function(dt)
     local cam = Workspace.CurrentCamera
     if not cam then return end
     local camCF = cam.CFrame
@@ -583,33 +608,33 @@ RunService.RenderStepped:Connect(function(dt)
 
         flyVel.VectorVelocity = (dir.Magnitude > 0.01) and (dir.Unit * speed) or Vector3.zero
     end
-end)
+end))
 
 -- touch aim refresher
-UserInput.InputBegan:Connect(function(input)
+track(UserInput.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch then
         local loc = UserInput:GetMouseLocation()
         touchAim = { X = loc.X, Y = loc.Y }
     end
-end)
+end))
 
 -- mouse wheel distance (PC)
-UserInput.InputChanged:Connect(function(input, gp)
+track(UserInput.InputChanged:Connect(function(input, gp)
     if gp then return end
     if #holding == 0 then return end
     if input.UserInputType == Enum.UserInputType.MouseWheel then
         dist = math.clamp(dist + input.Position.Z * 2, CFG.MinHold, CFG.MaxHold)
     end
-end)
+end))
 
 -- respawn cleanup
-player.CharacterAdded:Connect(function()
+track(player.CharacterAdded:Connect(function()
     releaseAll(false)
     lockTarget = nil
     if flying then flying = false; flyAtt, flyVel = nil, nil end
     flyDown = false
     reapplyNoclip()
-end)
+end))
 
 -- ══════════════════════════════════════════════════════════════════
 -- deividcomsono/Obsidian
@@ -709,7 +734,7 @@ if not TouchMode then
         if not pickerOwns[e[1]] then byKey[e[1]] = e[2] end
     end
 
-    UserInput.InputBegan:Connect(function(input, gp)
+    track(UserInput.InputBegan:Connect(function(input, gp)
         if gp then return end
         local k = input.KeyCode
         if k == Enum.KeyCode.One   then setFormation("Ring")
@@ -724,7 +749,7 @@ if not TouchMode then
             local fn = byKey[k]
             if fn then fn() end
         end
-    end)
+    end))
 end
 
 -- ══════════════════════════════════════════════════════════════════
@@ -736,6 +761,7 @@ local function buildTouchPad()
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
     gui.Parent = player:WaitForChild("PlayerGui")
+    touchGui = gui
 
     local function button(text, pos, size, fn, holdFn)
         local b = Instance.new("TextButton")
@@ -752,11 +778,11 @@ local function buildTouchPad()
         b.AutoButtonColor = true
         b.Parent = gui
 
-        b.Activated:Connect(function() if fn then fn() end end)
+        track(b.Activated:Connect(function() if fn then fn() end end))
         if holdFn then
-            b.MouseButton1Down:Connect(function() holdFn(true) end)
-            b.MouseButton1Up:Connect(function()   holdFn(false) end)
-            b.MouseLeave:Connect(function()       holdFn(false) end)
+            track(b.MouseButton1Down:Connect(function() holdFn(true) end))
+            track(b.MouseButton1Up:Connect(function() holdFn(false) end))
+            track(b.MouseLeave:Connect(function() holdFn(false) end))
         end
         return b
     end
@@ -813,6 +839,29 @@ end
 if TouchMode then
     buildTouchPad()
 end
+
+local genv = (getgenv and getgenv()) or _G
+local function unload()
+    if unloaded then return end
+    unloaded = true
+    releaseAll(false)
+    setFly(false)
+    if Toggles.noclip then setNoclip(false) end
+    for i = #connections, 1, -1 do
+        pcall(function() connections[i]:Disconnect() end)
+        connections[i] = nil
+    end
+    if touchGui then touchGui:Destroy(); touchGui = nil end
+    if Window and Window.Destroy then pcall(Window.Destroy, Window) end
+    if genv.Telekinesis and genv.Telekinesis.unload == unload then
+        genv.Telekinesis = nil
+    end
+    print("[Telekinesis] Unloaded.")
+end
+
+local lifecycle = Tabs.Settings:AddLeftGroupbox("Lifecycle")
+lifecycle:AddButton({ Text = "Unload", Func = unload })
+genv.Telekinesis = { unload = unload, state = Toggles, holding = holding }
 
 notify(TouchMode and
     "Mobile loaded" or
