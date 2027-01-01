@@ -408,17 +408,41 @@ track(UserInput.JumpRequest:Connect(function()
     if flying then flyUpUntil = os.clock() + 0.12 end
 end))
 
+local noclipOriginal = {}
+
+local function restoreNoclip()
+    for part, canCollide in pairs(noclipOriginal) do
+        if part.Parent then
+            pcall(function() part.CanCollide = canCollide end)
+        end
+    end
+    table.clear(noclipOriginal)
+end
+
 local function setNoclip(on)
     Toggles.noclip = on
+    if not on then
+        restoreNoclip()
+        return
+    end
+
     local char = player.Character
     if not char then return end
     for _, d in ipairs(char:GetDescendants()) do
-        if d:IsA("BasePart") then d.CanCollide = not on end
+        if d:IsA("BasePart") then
+            if noclipOriginal[d] == nil then noclipOriginal[d] = d.CanCollide end
+            d.CanCollide = false
+        end
     end
 end
 
 local function reapplyNoclip()
-    if Toggles.noclip then task.defer(function() setNoclip(true) end) end
+    if Toggles.noclip then
+        restoreNoclip()
+        task.defer(function()
+            if Toggles.noclip then setNoclip(true) end
+        end)
+    end
 end
 
 local function setSolid(on)
