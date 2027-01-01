@@ -349,7 +349,7 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	label.TextStrokeTransparency = STROKETRANSPARENCY
 	label.TextTransparency = TRANSPARENCY
 	label.FontSize = TEXTFONTSIZE
-	label.Font = TEXTFONT
+	label.Font = Enum.Font[TEXTFONT] or Enum.Font.Legacy
 	label.BorderSizePixel = BORDERSIZEPIXEL
 	label.TextScaled = false
 	label.Text = TEXT
@@ -533,10 +533,10 @@ function MakeForm(PART,TYPE)
 		local MSH = IT("CylinderMesh",PART)
 	elseif TYPE == "Ball" then
 		local MSH = IT("SpecialMesh",PART)
-		MSH.MeshType = "Sphere"
+		MSH.MeshType = Enum.MeshType.Sphere
 	elseif TYPE == "Wedge" then
 		local MSH = IT("SpecialMesh",PART)
-		MSH.MeshType = "Wedge"
+		MSH.MeshType = Enum.MeshType.Wedge
 	end
 end
 
@@ -796,7 +796,7 @@ function IntroThing()
 				for i = 1, 5 do
 					local SCREENFRAME = CreateFrame(GUI, 1, 2, UD2(0, 0, ((1/5)*i)-1/5, 0), UD2(1, 0, 1/5, 0), C3(0,0,0), C3(0,0,0), "TESTING.exe")
 					local TEXT = CreateLabel(SCREENFRAME, "[BOOTING UP...]", C3(1,1,1), Enum.FontSize.Size48, "Code", 0.5, 1, 1, "RunningTests")
-					TEXT.TextXAlignment = "Left"
+					TEXT.TextXAlignment = Enum.TextXAlignment.Left
 					TEXT.TextWrapped = true
 					table.insert(GUISTEXT,TEXT)
 				end
@@ -1191,9 +1191,9 @@ for i = 1, #ATTACKS do
         UD2(TOUCH and 0.43 or 0.3*(SIZE/5), 0, TOUCH and 0.085 or 0.06*(SIZE/4), 0),
         C3(0,0,0), COLOR, "Skill Frame")
 	local SKILLTEXT = CreateLabel(SKILLFRAME, "["..ATTACKS[i][1].."]", COLOR, SIZE, SKILLFONT, 0, 2, 0, "Skill text")
-	SKILLTEXT.TextXAlignment = "Right"
+	SKILLTEXT.TextXAlignment = Enum.TextXAlignment.Right
 	local BUTTONDISPLAY = CreateLabel(SKILLFRAME, "["..string.upper(ATTACKS[i][2]).."]", COLOR, SIZE-1, SKILLFONT, 0, 2, 0, "Skill text")
-	BUTTONDISPLAY.TextXAlignment = "Left"
+	BUTTONDISPLAY.TextXAlignment = Enum.TextXAlignment.Left
 	if ATTACKS[i][3] then
 		local IMAGETODISPLAY = IT("ImageLabel",SKILLFRAME)
 		IMAGETODISPLAY.Image = "rbxassetid://"..ATTACKS[i][3]
@@ -1258,7 +1258,7 @@ end
 --||	WRAP THE WHOLE SCRIPT UP
 --\\=================================//
 
-Humanoid.Changed:connect(function(Jump)
+Humanoid.Changed:Connect(function(Jump)
 	if Jump == "Jump" and (Disable_Jump == true) then
 		Humanoid.Jump = false
 	end
