@@ -370,12 +370,21 @@ local function loop(dt)
 end
 
 local loopConn
-if CFG.UseRenderStep then
-    loopConn = RunService.RenderStepped:Connect(loop)
-else
-    loopConn = RunService.Stepped:Connect(function(_, dt) loop(dt) end)
+local function bindLoop()
+    if loopConn then
+        loopConn:Disconnect()
+        loopConn = nil
+    end
+    if CFG.UseRenderStep then
+        loopConn = RunService.RenderStepped:Connect(loop)
+    else
+        loopConn = RunService.Stepped:Connect(function(_, dt) loop(dt) end)
+    end
 end
-onUnload(function() loopConn:Disconnect() end)
+bindLoop()
+onUnload(function()
+    if loopConn then loopConn:Disconnect(); loopConn = nil end
+end)
 
 --===========================================================================
 -- manual trigger
@@ -467,7 +476,10 @@ b1:AddToggle("UsePlat", {
 b1:AddToggle("UseRender", {
     Text = "Write in RenderStepped",
     Default = CFG.UseRenderStep,
-    Callback = function(v) CFG.UseRenderStep = v end,
+    Callback = function(v)
+        CFG.UseRenderStep = v
+        bindLoop()
+    end,
 })
 b1:AddToggle("RandName", {
     Text = "Randomize LinearVelocity name",
