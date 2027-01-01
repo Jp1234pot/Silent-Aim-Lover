@@ -437,10 +437,10 @@ f2:AddSlider("Pulses", {
     Default = CFG.NumPulses,
     Callback = function(v) CFG.NumPulses = v end,
 })
-f2:AddKeybind("Key", {
+f2:AddKeyPicker("Key", {
     Text = "Fling key", Mode = "Toggle",
     Default = CFG.Key,
-    Callback = function(v) CFG.Key = v.Name end,
+    ChangedCallback = function(keyCode) CFG.Key = keyCode and keyCode.Name or "R" end,
 })
 f2:AddButton({
     Text = "FLING!!!",
