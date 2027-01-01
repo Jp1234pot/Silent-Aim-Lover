@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UserInput  = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Workspace  = workspace
+local RAND = math.random
 
 local player    = Players.LocalPlayer
 local TouchMode = UserInput.TouchEnabled and not UserInput.KeyboardEnabled
