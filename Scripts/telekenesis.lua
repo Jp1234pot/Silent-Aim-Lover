@@ -1,5 +1,5 @@
 --[[ =====================================================
-     Telekinesis Swarm + Fly (Supported both Pc & Mobile
+     Telekinesis Swarm + Fly (Supported both Pc & Mobile)
      ===================================================== ]]
 
 local Players    = game:GetService("Players")
@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local UserInput  = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Workspace  = workspace
+local PhysicsService = game:GetService("PhysicsService")
 local RAND = math.random
 
 local player    = Players.LocalPlayer
@@ -51,14 +52,14 @@ local CFG = {
     PushRadius     = 60,  PushPower = 140,
     Jitter         = 0.35,   
     SpinJitter     = 0.45,   
-    WalkFriction   = 0.9,    -- grip when SOLID
+    WalkFriction   = 0.9,
 }
 
 local Toggles = { grabAnchored = false, antiFling = true, noclip = false, solid = false }
 local formation   = "Ring"
 local formationT  = 0
 local spin        = 0
-local spinLheld, spinRheld = false, false      -- mobile spin hold flags
+local spinLheld, spinRheld = false, false
 local dist        = CFG.HoldDist
 local holding     = {}
 local connections = {}
@@ -71,17 +72,23 @@ end
 local lockTarget  = nil
 local flying      = false
 local flyAtt, flyVel
-local flyUpUntil  = 0                           -- JumpRequest grace window
-local flyDown     = false                       -- mobile ^ hold
+local flyUpUntil  = 0
+local flyDown     = false
 local pollAcc     = 0
 local touchAim    = nil
 local pinnedCenter = nil
-local PhysicsService = game:GetService("PhysicsService")
+
 local SWARM_GROUP = "@Code_me_swarm"
-local groupOK = pcall(function()
-    PhysicsService:CreateCollisionGroup(SWARM_GROUP)
-    PhysicsService:CollisionGroupSetCollidable(SWARM_GROUP, SWARM_GROUP, false)
-end)
+local groupOK = false
+do
+    local ok = pcall(function()
+        if PhysicsService:FindFirstChild(SWARM_GROUP) then return true end
+        PhysicsService:CreateCollisionGroup(SWARM_GROUP)
+        PhysicsService:CollisionGroupSetCollidable(SWARM_GROUP, SWARM_GROUP, false)
+        return true
+    end)
+    groupOK = ok
+end
 
 -- ══════════════════════════════════════════════════════════════════
 -- helps
@@ -92,10 +99,10 @@ end
 
 local function excludeMe()
     local c = player.Character
-    return c and { c } or {}
+    if c and c:IsA("Model") then return { c } end
+    return {}
 end
 
--- corrected aim on BOTH platforms
 local function aimRay()
     local cam = Workspace.CurrentCamera
     if not cam then return nil end
@@ -105,17 +112,18 @@ local function aimRay()
     else
         local p = UserInput:GetMouseLocation()
         x, y = p.X, p.Y
-        if TouchMode then touchAim = { X = x, Y = y } end
     end
     return cam:ViewportPointToRay(x - GUI_INSET.X, y - GUI_INSET.Y)
 end
 
 local function ownerOf(part)
+    if not part or not part.Parent then return nil end
     local ok, o = pcall(function() return part:GetNetworkOwner() end)
     return ok and o or nil
 end
 
 local function claimOwner(part)
+    if not part or not part.Parent then return false end
     if ownerOf(part) == player then return true end
     pcall(function()
         if part.CanSetNetworkOwnership and part:CanSetNetworkOwnership() then
@@ -128,16 +136,17 @@ end
 local function pickSeed()
     local ray = aimRay()
     if not ray then return nil end
+    local filters = excludeMe()
     local rp = RaycastParams.new()
     rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = excludeMe()
+    rp.FilterDescendantsInstances = filters
     local hit = Workspace:Raycast(ray.Origin, ray.Direction * CFG.PickDist, rp)
     if hit and hit.Instance and hit.Instance:IsA("BasePart") then return hit.Instance end
     return nil
 end
 
 -- ══════════════════════════════════════════════════════════════════
--- FORMATIONS HO
+-- FORMATIONS
 -- ══════════════════════════════════════════════════════════════════
 local TWO_PI = math.pi * 2
 
@@ -168,14 +177,12 @@ local function offGalaxy(i, n, r, t)
     return Vector3.new(math.cos(a) * rr, y, math.sin(a) * rr)
 end
 
--- ── new: Helix / spiral tube  ──────
 local function offHelix(i, n, r, t)
     local a = (i / n) * TWO_PI * 3 + t * 0.8
     local y = ((i / n) - 0.5) * r * 2.4
     return Vector3.new(math.cos(a) * r, y, math.sin(a) * r)
 end
 
--- ── new: Sphere ────
 local PHI = math.pi * (3 - math.sqrt(5))
 local function offSphere(i, n, r, t)
     local y   = 1 - (i / n) * 2
@@ -184,7 +191,6 @@ local function offSphere(i, n, r, t)
     return Vector3.new(math.cos(th) * rad * r, y * r, math.sin(th) * rad * r)
 end
 
--- ── new: Wall / shield  ────
 local function offWall(i, n, r, t)
     local cols = math.max(1, math.ceil(math.sqrt(n)))
     local rows = math.max(1, math.ceil(n / cols))
@@ -195,9 +201,8 @@ local function offWall(i, n, r, t)
     return Vector3.new(x, y, 0)
 end
 
--- ── new: Platform ────
 local function offPlatform(i, n, r, t)
-    local a  = i * 2.399963 + t * 0.15      -- sunflower fill
+    local a  = i * 2.399963 + t * 0.15      
     local k  = math.sqrt((i - 0.5) / n)
     local rr = k * r
     return Vector3.new(math.cos(a) * rr, 0, math.sin(a) * rr)
@@ -210,23 +215,24 @@ local FORM = {
     Helix    = { fn = offHelix,    world = true  },
     Sphere   = { fn = offSphere,   world = true  },
     Wall     = { fn = offWall,     world = false },
-    Platform = { fn = offPlatform, world = true  },   -- <= the walk one
+    Platform = { fn = offPlatform, world = true  },
 }
+
 -- ══════════════════════════════════════════════════════════════════
 -- GRAB / RELEASE
 -- ══════════════════════════════════════════════════════════════════
 local function releaseAll(throw)
     local list = holding
     holding = {}
-
     local ray = throw and aimRay() or nil      
     for i = 1, #list do
         local e = list[i]
         local p = e.part
-        if e.ap then e.ap:Destroy() end
-        if e.ao then e.ao:Destroy() end
-        if e.box then e.box:Destroy() end
-        if e.att then e.att:Destroy() end
+        if e.ap then pcall(function() e.ap:Destroy() end) end
+        if e.ao then pcall(function() e.ao:Destroy() end) end
+        if e.box then pcall(function() e.box:Destroy() end) end
+        if e.att then pcall(function() e.att:Destroy() end) end
+        
         if p and p.Parent then
             if ray and not (e.original and e.original.Anchored) then
                 pcall(function()
@@ -237,7 +243,7 @@ local function releaseAll(throw)
                 pcall(function()
                     p.CanCollide = e.original.CanCollide
                     p.CustomPhysicalProperties = e.original.CustomPhysicalProperties
-                    p.CollisionGroup = e.original.CollisionGroup
+                    if e.original.CollisionGroup then p.CollisionGroup = e.original.CollisionGroup end
                     p.Anchored = e.original.Anchored
                 end)
             end
@@ -247,7 +253,7 @@ end
 
 local function grabSwarm()
     local seed = pickSeed()
-    if not seed then notify("Nothing to grab") return end
+    if not seed or not seed.Parent then notify("Nothing to grab") return end
 
     if seed.Anchored and not Toggles.grabAnchored then
         notify("Anchored — enable 'Grab anchored' to take it", 3)
@@ -255,10 +261,10 @@ local function grabSwarm()
     end
 
     local parts = { seed }
-
+    local filters = excludeMe()
     local op = OverlapParams.new()
     op.FilterType = Enum.RaycastFilterType.Exclude
-    op.FilterDescendantsInstances = excludeMe()
+    op.FilterDescendantsInstances = filters
     op.MaxParts = CFG.MaxParts * 3
 
     local ok, hits = pcall(function()
@@ -321,20 +327,17 @@ local function grabSwarm()
         box.Color3 = Color3.fromRGB(120, 200, 255)
         box.Parent = p
 
-        -- swarm personality
-    holding[i] = {
-      part = p, att = att, ap = ap, ao = ao, box = box, original = original,
-      off = Vector3.new(0, 0, 0), ori = p.CFrame,
-      phase = i * 2.1 + (i * i) % 7,
-      sx = RAND(-50, 50) / 100,
-      sy = RAND(-50, 50) / 100,
-      sz = RAND(-50, 50) / 100,
-    }
+        holding[i] = {
+            part = p, att = att, ap = ap, ao = ao, box = box, original = original,
+            off = Vector3.new(0, 0, 0), ori = p.CFrame,
+            phase = i * 2.1 + (i * i) % 7,
+            sx = RAND(-50, 50) / 100,
+            sy = RAND(-50, 50) / 100,
+            sz = RAND(-50, 50) / 100,
+        }
 
-    -- solid/walk-ready bits
-    if groupOK then pcall(function() p.CollisionGroup = SWARM_GROUP end) end
+        if groupOK and p then pcall(function() p.CollisionGroup = SWARM_GROUP end) end
     end
-
     notify(("Grabbed %d parts — [%s]"):format(#holding, formation))
 end
 
@@ -354,54 +357,66 @@ end
 local function lockOnAim()
     local ray = aimRay()
     if not ray then return end
+    local filters = excludeMe()
     local rp = RaycastParams.new()
     rp.FilterType = Enum.RaycastFilterType.Exclude
-    rp.FilterDescendantsInstances = excludeMe()
+    rp.FilterDescendantsInstances = filters
     local hit = Workspace:Raycast(ray.Origin, ray.Direction * CFG.PickDist, rp)
     local model = hit and hit.Instance and hit.Instance:FindFirstAncestorOfClass("Model")
     local hum   = model and model:FindFirstChildOfClass("Humanoid")
     if not model or not hum then notify("No humanoid under aim") return end
 
     lockTarget = model
-    claimOwner(model:FindFirstChild("HumanoidRootPart") or hit.Instance)
+    local root = model:FindFirstChild("HumanoidRootPart") or hit.Instance
+    if root then claimOwner(root) end
     notify("Locked onto " .. model.Name, 3)
 end
 
-local function clearLock() lockTarget = nil; notify("Lock cleared", 2) end
+local function clearLock() 
+    lockTarget = nil 
+    notify("Lock cleared", 2) 
+end
 
 -- ══════════════════════════════════════════════════════════════════
--- 🕊️ 
+-- Fly Logic
 -- ══════════════════════════════════════════════════════════════════
 local function setFly(on)
+    local char = player.Character
+    local hum  = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    
+    if not root then 
+        setFly(false) 
+        return 
+    end
+
     if not on then
         flying = false
-        if flyVel then flyVel:Destroy(); flyVel = nil end
-        if flyAtt then flyAtt:Destroy(); flyAtt = nil end
+        if flyVel then pcall(function() flyVel:Destroy() end) flyVel = nil end
+        if flyAtt then pcall(function() flyAtt:Destroy() end) flyAtt = nil end
         flyDown = false
         return
     end
 
-    local char = player.Character
-    local hum  = char and char:FindFirstChildOfClass("Humanoid")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not hum or not root then return end
-
     flying = true
-    if on then
-        if not flyAtt then flyAtt = Instance.new("Attachment"); flyAtt.Name = "@Code_me_fly" end
-        flyAtt.Parent = root
-
-        if not flyVel then flyVel = Instance.new("LinearVelocity") end
-        flyVel.Attachment0 = flyAtt
-        flyVel.RelativeTo = Enum.ActuatorRelativeTo.World
-        flyVel.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
-        flyVel.VectorVelocity = Vector3.zero
-        flyVel.MaxForce = 1e6
-        flyVel.Parent = root
-
-        notify(TouchMode and "Fly ON — thumbstick + jump (▲), ▼ to sink"
-                      or  "Fly ON — WASD / Space / Ctrl / Shift", 3)
+    if not flyAtt then 
+        flyAtt = Instance.new("Attachment") 
+        flyAtt.Name = "@Code_me_fly"
     end
+    flyAtt.Parent = root
+
+    if not flyVel then 
+        flyVel = Instance.new("LinearVelocity")
+    end
+    flyVel.Attachment0 = flyAtt
+    flyVel.RelativeTo = Enum.ActuatorRelativeTo.World
+    flyVel.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+    flyVel.VectorVelocity = Vector3.zero
+    flyVel.MaxForce = 1e6
+    flyVel.Parent = root
+
+    notify(TouchMode and "Fly ON — thumbstick + jump (▲), ▼ to sink"
+                  or  "Fly ON — WASD / Space / Ctrl / Shift", 3)
 end
 
 track(UserInput.JumpRequest:Connect(function()
@@ -412,7 +427,7 @@ local noclipOriginal = {}
 
 local function restoreNoclip()
     for part, canCollide in pairs(noclipOriginal) do
-        if part.Parent then
+        if part and part.Parent then
             pcall(function() part.CanCollide = canCollide end)
         end
     end
@@ -425,7 +440,6 @@ local function setNoclip(on)
         restoreNoclip()
         return
     end
-
     local char = player.Character
     if not char then return end
     for _, d in ipairs(char:GetDescendants()) do
@@ -447,24 +461,29 @@ end
 
 local function setSolid(on)
     Toggles.solid = on
+    local newRes = on and 60 or 40 -- Higher responsiveness = rigid
     for i = 1, #holding do
         local e = holding[i]
         local p = e.part
         if p and p.Parent then
             p.CanCollide = on
-            e.ap.RigidityEnabled = on        -- <= the "rock solid" switch
-            e.ao.RigidityEnabled = on
+            if on then
+                e.ap.Responsiveness = newRes
+                e.ap.MaxForce = e.ap.MaxForce * Vector3.new(3, 3, 3)
+            else
+                e.ap.Responsiveness = CFG.Responsiveness
+            end
+            
             if groupOK and on then
                 pcall(function() p.CollisionGroup = SWARM_GROUP end)
             end
             pcall(function()
-                p.CustomPhysicalProperties =
-                    PhysicalProperties.new(CFG.Density, on and CFG.WalkFriction or 0.3, 0.5, 3, 1)
+                p.CustomPhysicalProperties = PhysicalProperties.new(CFG.Density, on and CFG.WalkFriction or 0.3, 0.5, 3, 1)
             end)
         end
     end
-    notify(on and "SOLID — parts won't collide with each other; walk on them"
-              or  "SOLID off — back to a swarm", 3)
+    notify(on and "SOLID — can walk on them"
+              or  "SOLID off — back to swarm", 3)
 end
 
 local function pinCenter()
@@ -479,17 +498,15 @@ local function pinCenter()
     notify("Center pinned — the swarm stays put; step on it", 3)
 end
 
--- ══════════════════════════════════════════════════════════════════
--- FORCE PUSH
--- ══════════════════════════════════════════════════════════════════
 local function forcePush()
     local cam = Workspace.CurrentCamera
     if not cam then return end
     local origin = cam.CFrame.Position
 
+    local filters = excludeMe()
     local op = OverlapParams.new()
     op.FilterType = Enum.RaycastFilterType.Exclude
-    op.FilterDescendantsInstances = excludeMe()
+    op.FilterDescendantsInstances = filters
     op.MaxParts = 400
 
     local ok, hits = pcall(function()
@@ -499,7 +516,7 @@ local function forcePush()
 
     local moved = 0
     for _, p in ipairs(hits) do
-        if not p.Anchored then
+        if not p.Anchored and p:IsA("BasePart") then
             local dir = p.Position - origin
             if dir.Magnitude > 0.01 then
                 pcall(function() p.AssemblyLinearVelocity = dir.Unit * CFG.PushPower end)
@@ -511,7 +528,7 @@ local function forcePush()
 end
 
 -- ══════════════════════════════════════════════════════════════════
--- IDK
+-- MAIN LOOP
 -- ══════════════════════════════════════════════════════════════════
 track(RunService.RenderStepped:Connect(function(dt)
     local cam = Workspace.CurrentCamera
@@ -538,6 +555,7 @@ track(RunService.RenderStepped:Connect(function(dt)
             if ray then center = ray.Origin + ray.Direction * dist end
         end
 
+        -- Spin inputs
         if not TouchMode then
             if UserInput:IsKeyDown(Enum.KeyCode.Q) then spin = spin + dt * CFG.SpinSpeed end
             if UserInput:IsKeyDown(Enum.KeyCode.E) then spin = spin - dt * CFG.SpinSpeed end
@@ -550,21 +568,29 @@ track(RunService.RenderStepped:Connect(function(dt)
         local r = (lockTarget and CFG.LockRadius or CFG.Radius)
         local t = formationT + spin
         local lerp = math.min(1, dt * 8)
-                if pinnedCenter then center = pinnedCenter end
+
+        if pinnedCenter then center = pinnedCenter end
                
         if center then
             local alive = 0
+            local currentList = {}
             for i = 1, n do
                 local e = holding[i]
+                if not e then continue end
                 local p = e.part
-                if not p.Parent then
-                    e.ap:Destroy() e.ao:Destroy() e.box:Destroy() e.att:Destroy()
-                    holding[i] = nil
+                if not p or not p.Parent then
+                    pcall(function() 
+                        if e.ap then e.ap:Destroy() end 
+                        if e.ao then e.ao:Destroy() end 
+                        if e.box then e.box:Destroy() end 
+                        if e.att then e.att:Destroy() end 
+                    end)
                 else
                     alive = alive + 1
+                    table.insert(currentList, e)
+                    
                     local target = F.fn(alive, n, r, t)
 
-                    -- swarm wobble
                     if CFG.Jitter > 0 then
                         local j, ph = CFG.Jitter, e.phase
                         target = target + Vector3.new(
@@ -577,7 +603,6 @@ track(RunService.RenderStepped:Connect(function(dt)
                     local offWorld = F.world and e.off or (camCF * e.off)
                     e.ap.Position = center + offWorld
 
-                    -- solid → locked flat; swarm → tumbles independently
                     if Toggles.solid then
                         e.ao.CFrame = e.ori
                     else
@@ -591,11 +616,7 @@ track(RunService.RenderStepped:Connect(function(dt)
                                     or  Color3.fromRGB(255, 100, 100)
                 end
             end
-            if alive < n then
-                local tmp = {}
-                for _, e in pairs(holding) do tmp[#tmp + 1] = e end
-                holding = tmp
-            end
+            holding = currentList
         end
 
         if lockTarget then
@@ -615,7 +636,7 @@ track(RunService.RenderStepped:Connect(function(dt)
         if TouchMode then
             local char = player.Character
             local hum  = char and char:FindFirstChildOfClass("Humanoid")
-            if hum then dir = hum.MoveDirection end          -- camera-relative thumbstick
+            if hum then dir = hum.MoveDirection end
             if os.clock() < flyUpUntil then dir = dir + Vector3.new(0, 1, 0) end
             if flyDown then dir = dir - Vector3.new(0, 1, 0) end
         else
@@ -630,11 +651,15 @@ track(RunService.RenderStepped:Connect(function(dt)
         local speed = CFG.FlySpeed
         if UserInput:IsKeyDown(Enum.KeyCode.LeftShift) then speed = speed * CFG.FlyBoost end
 
-        flyVel.VectorVelocity = (dir.Magnitude > 0.01) and (dir.Unit * speed) or Vector3.zero
+        if dir.Magnitude > 0.01 then
+            flyVel.VectorVelocity = dir.Unit * speed
+        else
+            flyVel.VectorVelocity = Vector3.zero
+        end
     end
 end))
 
--- touch aim refresher
+-- Touch aim refresher
 track(UserInput.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch then
         local loc = UserInput:GetMouseLocation()
@@ -654,14 +679,15 @@ end))
 -- respawn cleanup
 track(player.CharacterAdded:Connect(function()
     releaseAll(false)
+    setFly(false)
     lockTarget = nil
-    if flying then flying = false; flyAtt, flyVel = nil, nil end
+    flyAtt, flyVel = nil, nil
     flyDown = false
     reapplyNoclip()
 end))
 
 -- ══════════════════════════════════════════════════════════════════
--- deividcomsono/Obsidian
+-- GUI
 -- ══════════════════════════════════════════════════════════════════
 local Window = Library:CreateWindow({
     Title = "@Code_me | Telekinesis",
@@ -780,6 +806,9 @@ end
 -- MOBILE
 -- ══════════════════════════════════════════════════════════════════
 local function buildTouchPad()
+    -- Avoid double creation if reloaded without unload
+    if touchGui and touchGui.Parent then return end
+
     local gui = Instance.new("ScreenGui")
     gui.Name = "@Code_me | TKPad"
     gui.ResetOnSpawn = false
@@ -822,28 +851,28 @@ local function buildTouchPad()
         { "FLY",    function() setFly(not flying) end },
         { "NOCLIP", function() setNoclip(not Toggles.noclip) end },
     }
-          for i, a in ipairs(actions) do
-     button(a[1], UDim2.new(1, -110, 1, colTop + (i - 1) * rowH), UDim2.new(0, 96, 0, 44), a[2])
-          end
-          button("SOLID", UDim2.new(1, -110, 1, colTop + 7 * rowH), UDim2.new(0, 96, 0, 44),
-            function() setSolid(not Toggles.solid) end)
-          button("PIN",   UDim2.new(1, -110, 1, colTop + 8 * rowH), UDim2.new(0, 96, 0, 44),
-           pinCenter)
-          
-   local forms = {
-            { "1 RING", "Ring" }, { "2 HEART", "Heart" }, { "3 GALAXY", "Galaxy" },
-            { "4 HELIX", "Helix" }, { "5 SPHERE", "Sphere" },
-            { "6 WALL", "Wall" },   { "7 PLATFORM", "Platform" },
-          }
-          for i, f in ipairs(forms) do
-            local cx = (i - 1) % 4
-            local ry = math.floor((i - 1) / 4)
-            button(f[1],
-              UDim2.new(0.5, -210 + cx * 104, 1, -112 + ry * 44),
-              UDim2.new(0, 96, 0, 40),
-              function() setFormation(f[2]) end)
-          end   
-       
+    for i, a in ipairs(actions) do
+        button(a[1], UDim2.new(1, -110, 1, colTop + (i - 1) * rowH), UDim2.new(0, 96, 0, 44), a[2])
+    end
+    button("SOLID", UDim2.new(1, -110, 1, colTop + 7 * rowH), UDim2.new(0, 96, 0, 44),
+      function() setSolid(not Toggles.solid) end)
+    button("PIN",   UDim2.new(1, -110, 1, colTop + 8 * rowH), UDim2.new(0, 96, 0, 44),
+     pinCenter)
+     
+local forms = {
+        { "1 RING", "Ring" }, { "2 HEART", "Heart" }, { "3 GALAXY", "Galaxy" },
+        { "4 HELIX", "Helix" }, { "5 SPHERE", "Sphere" },
+        { "6 WALL", "Wall" },   { "7 PLATFORM", "Platform" },
+    }
+    for i, f in ipairs(forms) do
+        local cx = (i - 1) % 4
+        local ry = math.floor((i - 1) / 4)
+        button(f[1],
+          UDim2.new(0.5, -210 + cx * 104, 1, -112 + ry * 44),
+          UDim2.new(0, 96, 0, 40),
+          function() setFormation(f[2]) end)
+    end   
+     
     button("◀ SPIN", UDim2.new(0, 12, 1, -180), UDim2.new(0, 88, 0, 44),
         nil, function(down) spinLheld = down end)
     button("SPIN ▶", UDim2.new(0, 12, 1, -132), UDim2.new(0, 88, 0, 44),
@@ -875,7 +904,7 @@ local function unload()
         pcall(function() connections[i]:Disconnect() end)
         connections[i] = nil
     end
-    if touchGui then touchGui:Destroy(); touchGui = nil end
+    if touchGui then pcall(function() touchGui:Destroy() end) touchGui = nil end
     if Window and Window.Destroy then pcall(Window.Destroy, Window) end
     if genv.Telekinesis and genv.Telekinesis.unload == unload then
         genv.Telekinesis = nil
@@ -887,6 +916,4 @@ local lifecycle = Tabs.Settings:AddLeftGroupbox("Lifecycle")
 lifecycle:AddButton({ Text = "Unload", Func = unload })
 genv.Telekinesis = { unload = unload, state = Toggles, holding = holding }
 
-notify(TouchMode and
-    "Mobile loaded" or
-    "Loaded", 6)
+notify(TouchMode and "Mobile loaded" or "Loaded", 6)
