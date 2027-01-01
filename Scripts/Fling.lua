@@ -288,7 +288,8 @@ local function startFling(target)
 
     local dir = (target.Position - root.Position)
     if dir.Magnitude < 0.01 then
-        dir = Camera.CFrame.LookVector
+        local camera = Workspace.CurrentCamera
+        dir = camera and camera.CFrame.LookVector or V3(0, 0, -1)
     else
         dir = dir.Unit
     end
