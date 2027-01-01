@@ -182,7 +182,11 @@ local function CreatePart(parent, material, transparency, color, name, size, anc
     local p = IT("Part")
     p.Anchored = anchor ~= false
     p.CanCollide = false
-    p.Material = material or Enum.Material.Neon
+    local resolvedMaterial = material
+    if type(resolvedMaterial) == "string" then
+        resolvedMaterial = Enum.Material[resolvedMaterial]
+    end
+    p.Material = resolvedMaterial or Enum.Material.Neon
     p.Transparency = transparency or 0
     p.Color = color or C3(1,1,1)
     p.Name = name or "Part"
@@ -195,7 +199,8 @@ end
 local function CreateMesh(meshType, parent, subType, meshId, textureId, scale, offset)
     local m = IT(meshType)
     if meshType == "SpecialMesh" then
-        m.MeshType = subType or "Sphere"
+        local meshEnum = type(subType) == "string" and Enum.MeshType[subType] or subType
+        m.MeshType = meshEnum or Enum.MeshType.Sphere
         if meshId and meshId ~= "" then m.MeshId = "rbxassetid://" .. meshId end
         if textureId and textureId ~= "" then m.TextureId = "rbxassetid://" .. textureId end
     end
@@ -589,16 +594,16 @@ local function Fling()
                   UseBoomerangMath=true, SizeBoomerang=5 })
 end
 
-local MOBILE_TP_PENDING = false
+local MOBILE_ACTION_PENDING = nil
 
 local function TpTo(targetPosition)
     if UserInput.TouchEnabled and not targetPosition then
-        MOBILE_TP_PENDING = true
+        MOBILE_ACTION_PENDING = "TpTo"
         Notify("@Code_me", "Tap a surface in the world to teleport.", 5)
         return
     end
 
-    MOBILE_TP_PENDING = false
+    MOBILE_ACTION_PENDING = nil
     local destination = targetPosition or Mouse.Hit.Position
     STATE.ATTACK = true; STATE.ROOTED = true
     local _, txt = Screening("", false, true)
@@ -612,7 +617,15 @@ local function TpTo(targetPosition)
     STATE.ATTACK = false; STATE.ROOTED = false
 end
 
-local function Hurl()
+local function Hurl(targetPosition)
+    if UserInput.TouchEnabled and not targetPosition then
+        MOBILE_ACTION_PENDING = "Hurl"
+        Notify("@Code_me", "Tap a target location for Hurl.", 5)
+        return
+    end
+
+    MOBILE_ACTION_PENDING = nil
+    local aimPosition = targetPosition or Mouse.Hit.Position
     STATE.ATTACK = true; STATE.ROOTED = false
     local screen = CreatePart(Effects, "Neon", 1, BRICK("Cyan").Color, "SCREEN", VT(3.75,1.2,0), true)
     local w = Weld(RootPart, RootPart, screen, CF(0,0,0) * ANG(RAD(-12), RAD(180), 0) * CF(0,0,1.5), CF())
@@ -644,11 +657,11 @@ local function Hurl()
     if #rocks > 0 then
         tx.Text = "[HURLING DEBREE]"
         local gyro = IT("BodyGyro"); gyro.P = 20000; gyro.D = 200
-        gyro.MaxTorque = VT(0,4e6,0); gyro.CFrame = CF(RootPart.Position, Mouse.Hit.Position)
+        gyro.MaxTorque = VT(0,4e6,0); gyro.CFrame = CF(RootPart.Position, aimPosition)
         gyro.Parent = RootPart
         task.spawn(function()
             while STATE.ATTACK do
-                gyro.CFrame = CF(RootPart.Position, Mouse.Hit.Position)
+                gyro.CFrame = CF(RootPart.Position, aimPosition)
                 Swait()
             end
             gyro:Destroy()
@@ -656,7 +669,7 @@ local function Hurl()
         for _, rock in ipairs(rocks) do
             task.wait(0.05)
             task.spawn(function()
-                rock.CFrame = CF(rock.Position, Mouse.Hit.Position)
+                rock.CFrame = CF(rock.Position, aimPosition)
                 local kill = false
                 for _ = 1, 70 do
                     if kill then break end
@@ -694,14 +707,22 @@ local function Hurl()
     STATE.ATTACK = false; STATE.ROOTED = false
 end
 
-local function Kill()
-    local target = Mouse.Target
-    if target and target.Parent then
-        local hum = target.Parent:FindFirstChildOfClass("Humanoid")
+local function Kill(targetPart)
+    if UserInput.TouchEnabled and not targetPart then
+        MOBILE_ACTION_PENDING = "Kill"
+        Notify("@Code_me", "Tap a character to target Kill.", 5)
+        return
+    end
+
+    MOBILE_ACTION_PENDING = nil
+    local target = targetPart or Mouse.Target
+    local model = target and (target:FindFirstAncestorOfClass("Model") or (target:IsA("Model") and target))
+    if model then
+        local hum = model:FindFirstChildOfClass("Humanoid")
         if hum then
-            local root = hum.Parent:FindFirstChild("HumanoidRootPart") or hum.Parent:FindFirstChild("Torso")
+            local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso")
             if root and hum.Health > 0 then
-                local foe = root.Parent
+                local foe = model
                 STATE.ATTACK = true; STATE.ROOTED = false
                 Screening(";Kill", true, false)
                 task.wait(0.25)
@@ -834,10 +855,13 @@ local R15_WARNED = false
 
 local function SetupCharacter(ch)
     clearConns()
+    if mainConn then mainConn:Disconnect(); mainConn = nil end
+    MOBILE_ACTION_PENDING = nil
 
     Character = ch
     Humanoid  = ch:WaitForChild("Humanoid")
     RootPart  = ch:WaitForChild("HumanoidRootPart")
+    if Player.Character ~= ch or not ch.Parent then return end
     IS_R15    = IsR15(ch)
 
     if IS_R15 then
@@ -881,7 +905,7 @@ local function SetupCharacter(ch)
 
     if UserInput.TouchEnabled then
         track(UserInput.TouchTapInWorld:Connect(function(position, processedByUI)
-            if processedByUI or not MOBILE_TP_PENDING or not Character then return end
+            if processedByUI or not MOBILE_ACTION_PENDING or not Character then return end
             local camera = Workspace.CurrentCamera
             if not camera then return end
             local ray = camera:ViewportPointToRay(position.X, position.Y)
@@ -889,8 +913,19 @@ local function SetupCharacter(ch)
             params.FilterType = Enum.RaycastFilterType.Exclude
             params.FilterDescendantsInstances = { Character }
             local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
-            if result then
+            if not result then
+                Notify("@Code_me", "No target surface found. Tap another location.", 3)
+                return
+            end
+
+            local action = MOBILE_ACTION_PENDING
+            MOBILE_ACTION_PENDING = nil
+            if action == "TpTo" then
                 TpTo(result.Position)
+            elseif action == "Hurl" then
+                Hurl(result.Position)
+            elseif action == "Kill" then
+                Kill(result.Instance)
             end
         end))
     end
@@ -916,7 +951,7 @@ local function SetupCharacter(ch)
         if not ch.Parent then return end
         frameAcc = frameAcc + dt
         if frameAcc < STATE.Frame then return end
-        frameAcc = frameAcc - STATE.Frame
+        frameAcc = frameAcc % STATE.Frame
 
         STATE.SINE = STATE.SINE + CHANGE
         local v = RootPart.Velocity
@@ -1055,7 +1090,9 @@ end
 -- drivers
 -- ═════════════════════════════
 local function bind(ch)
-    task.spawn(function() SetupCharacter(ch) end)
+    task.spawn(function()
+        if Player.Character == ch and ch.Parent then SetupCharacter(ch) end
+    end)
 end
 
 if Player.Character then bind(Player.Character) end
