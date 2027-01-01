@@ -512,13 +512,17 @@ end
 
 local function Intro()
     STATE.ATTACK = true; STATE.ROOTED = true
-    RootJoint.C0 = CF(0,250,0)
+    RootJoint.C0 = ROOTC0
     BuildGlasses(); BuildScreens()
-    local conn
-    conn = track(Mouse.KeyDown:Connect(function()
+    local conn, touchConn
+    local finished = false
+    local function finishIntro()
+        if finished then return end
         local hit, pos = FloorHit(4)
         if not hit then return end
-        conn:Disconnect()
+        finished = true
+        if conn then conn:Disconnect() end
+        if touchConn then touchConn:Disconnect() end
         STATE.ATTACK = false; STATE.ROOTED = false; STATE.PLAYING = true
         local snd = IT("Sound"); snd.SoundId = "rbxassetid://606241996"
         snd.Volume = 5; snd.Parent = Effects; snd:Play()
@@ -527,7 +531,13 @@ local function Intro()
                  Material=hit.Material, Scatter=1, Amount=30 })
         WackyEffect({ EffectType="Wave", Size=VT(0,5,0), Size2=VT(30,5,30),
                       Time=35, CFrame=CF(pos), Color=C3(1,1,1) })
-    end))
+    end
+    conn = track(Mouse.KeyDown:Connect(finishIntro))
+    if UserInput.TouchEnabled then
+        touchConn = track(UserInput.TouchTapInWorld:Connect(function(_, processedByUI)
+            if not processedByUI then finishIntro() end
+        end))
+    end
 end
 
 local function Screening(text, finishMove, waitTillFinished)
@@ -579,15 +589,25 @@ local function Fling()
                   UseBoomerangMath=true, SizeBoomerang=5 })
 end
 
-local function TpTo()
+local MOBILE_TP_PENDING = false
+
+local function TpTo(targetPosition)
+    if UserInput.TouchEnabled and not targetPosition then
+        MOBILE_TP_PENDING = true
+        Notify("@Code_me", "Tap a surface in the world to teleport.", 5)
+        return
+    end
+
+    MOBILE_TP_PENDING = false
+    local destination = targetPosition or Mouse.Hit.Position
     STATE.ATTACK = true; STATE.ROOTED = true
     local _, txt = Screening("", false, true)
     for _ = 1, 35 do
         Swait()
         txt.Text = string.format("TPTO: [%d.%d.%d]",
-            math.ceil(Mouse.Hit.X), math.ceil(Mouse.Hit.Y + 3.15), math.ceil(Mouse.Hit.Z))
+            math.ceil(destination.X), math.ceil(destination.Y + 3.15), math.ceil(destination.Z))
     end
-    RootPart.CFrame = CF(Mouse.Hit.Position + VT(0,3.15,0)) * ANG(0, RAD(RootPart.Orientation.Y), 0)
+    RootPart.CFrame = CF(destination + VT(0,3.15,0)) * ANG(0, RAD(RootPart.Orientation.Y), 0)
     task.wait(0.1)
     STATE.ATTACK = false; STATE.ROOTED = false
 end
@@ -724,16 +744,28 @@ local ATTACKS = {
 }
 
 local function BuildGUI()
+    local touch = UserInput.TouchEnabled
     for i, a in ipairs(ATTACKS) do
-        local fr = IT("Frame")
+        local fr = IT("TextButton")
+        fr.Text = ""
+        fr.AutoButtonColor = true
         fr.BackgroundColor3 = C3(0,0,0); fr.BackgroundTransparency = 0.8
         fr.BorderSizePixel = 2
-        fr.Position = UD2(1-0.03, 0, 1-0.06*i, 0)
-        fr.Size = UD2(0.3, 0, 0.05, 0)
+        fr.Position = UD2(1-(touch and 0.04 or 0.03), 0, 1-(touch and 0.085 or 0.06)*i, 0)
+        fr.Size = UD2(touch and 0.42 or 0.3, 0, touch and 0.075 or 0.05, 0)
         fr.Parent = WeaponGui
+        fr.Activated:Connect(function()
+            if STATE.ATTACK then return end
+            if a[3] then
+                a[3]()
+            elseif a[2] == "m" then
+                STATE.SC = not STATE.SC
+            end
+        end)
         local lbl = CreateLabel(fr, "["..a[1].."]", Enum.FontSize.Size18, "Skill")
         lbl.TextXAlignment = Enum.TextXAlignment.Right
-        local key = CreateLabel(fr, "["..string.upper(a[2]).."]", Enum.FontSize.Size14, "Key")
+        local keyText = touch and "[TAP]" or "["..string.upper(a[2]).."]"
+        local key = CreateLabel(fr, keyText, Enum.FontSize.Size14, "Key")
         key.TextXAlignment = Enum.TextXAlignment.Left
     end
     local wm = IT("TextLabel")
@@ -846,6 +878,22 @@ local function SetupCharacter(ch)
             if a[2] == key and a[3] then a[3](); return end
         end
     end))
+
+    if UserInput.TouchEnabled then
+        track(UserInput.TouchTapInWorld:Connect(function(position, processedByUI)
+            if processedByUI or not MOBILE_TP_PENDING or not Character then return end
+            local camera = Workspace.CurrentCamera
+            if not camera then return end
+            local ray = camera:ViewportPointToRay(position.X, position.Y)
+            local params = RaycastParams.new()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances = { Character }
+            local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+            if result then
+                TpTo(result.Position)
+            end
+        end))
+    end
 
     track(UserInput.InputBegan:Connect(function(input, gp)
         if gp then return end
