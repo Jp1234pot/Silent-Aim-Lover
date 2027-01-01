@@ -1,7 +1,8 @@
---[=[UNIVERSAL AIMBOT]=]
+--[=[ UNIVERSAL AIMBOT ]=]
 --==============================================================
--- deividcomsono/Obsidianp
+-- deividcomsono/Obsidian (Debugged & Optimized)
 --==============================================================
+
 local Library
 do
     local OK, cached = pcall(function()
@@ -12,58 +13,67 @@ do
         Library = cached
     else
         if type(game.HttpGet) ~= "function" then
-            error("[Aimbot] Executor missing game:HttpGet — cannot load Obsidian.")
+            warn("[Aimbot] Executor missing game:HttpGet.")
+        else
+            if type(loadstring) ~= "function" and type(load) ~= "function" then
+                warn("[Aimbot] Executor missing loadstring/load.")
+            else
+                local URL = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/Library.lua"
+                local fetched, src = pcall(game.HttpGet, game, URL)
+                if fetched and type(src) == "string" and #src > 64 then
+                    local loader = loadstring or load
+                    local fn, lerr = loader(src)
+                    if fn then
+                        local ok, lib = pcall(fn)
+                        if ok and type(lib) == "table" then
+                            Library = lib
+                            pcall(function()
+                                local g = (getgenv and getgenv()) or _G
+                                if g then g.Library = Library end
+                                if shared then shared.Library = Library end
+                            end)
+                        end
+                    end
+                end
+            end
         end
-        if type(loadstring) ~= "function" and type(load) ~= "function" then
-            error("[Aimbot] Executor missing loadstring/load — cannot load Obsidian.")
-        end
-        local URL = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/Library.lua"
-        local fetched, src = pcall(game.HttpGet, game, URL)
-        if not fetched or type(src) ~= "string" or #src < 64 then
-            error("[Aimbot] Failed to fetch Obsidian from " .. URL)
-        end
-        local loader = loadstring or load
-        local fn, lerr = loader(src)
-        if not fn then error("[Aimbot] loadstring failed: " .. tostring(lerr)) end
-        local ok, lib = pcall(fn)
-        if not ok or type(lib) ~= "table" then
-            error("[Aimbot] Obsidian returned invalid library: " .. tostring(lib))
-        end
-        Library = lib
-        pcall(function()
-            local g = (getgenv and getgenv()) or _G
-            if g then g.Library = Library end
-            if shared then shared.Library = Library end
-        end)
+    end
+
+    if not Library then
+        warn("[Aimbot] Failed to load Obsidian Library.")
+        return
     end
 end
 
 --==============================================================
 -- services
 --==============================================================
-local Players      = game:GetService("Players")
-local RunService   = game:GetService("RunService")
-local UserInput    = game:GetService("UserInputService")
-local Workspace    = game:GetService("Workspace")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInput = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
-local LocalPlayer  = Players.LocalPlayer
-local Camera       = Workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
 
-local mousemoverel   = mousemoverel
-local now             = os.clock
-local V3              = Vector3.new
-local V2              = Vector2.new
-local deg             = math.deg
-local acos            = math.acos
-local sqrt            = math.sqrt
-local rand            = math.random
-local clamp           = math.clamp
+local mousemoverel = mousemoverel or function() end
+local now = os.clock
+local V3 = Vector3.new
+local V2 = Vector2.new
+local deg = math.deg
+local acos = math.acos
+local sqrt = math.sqrt
+local rand = math.random
+local clamp = math.clamp
 
 local unhookRefs = {}
-local function onUnload(fn) table.insert(unhookRefs, fn) end
+local function onUnload(fn)
+    if type(fn) == "function" then
+        table.insert(unhookRefs, fn)
+    end
+end
 
 --==============================================================
--- configurationz
+-- configuration
 --==============================================================
 local CFG = {
     -- Aim
@@ -75,49 +85,49 @@ local CFG = {
     Smoothing          = {
         Enabled = true,
         Profile = "Linear",            -- "Linear" | "Exp" | "Humanized"
-        Speed   = 0.25,                -- lerp factor 0..1
+        Speed   = 0.25,                
         MaxDegPerSec = 720,
     },
-    Bone               = "Head",       -- preferred hit part
+    Bone               = "Head",       
 
-    -- filters
+    -- Filters
     TeamCheck          = true,
     AliveCheck         = true,
     KnockCheck         = false,
     NPC                = true,
     WallCheck          = true,
-    ToolCheck          = false,        -- require target to have a Tool? (unusual but spec)
-    SelfToolCheck      = false,        -- require *local* tool equipped to aim
+    ToolCheck          = false,
+    SelfToolCheck      = false,
 
-    -- score
+    -- Scoring
     Priority           = "Crosshair",  -- "Crosshair" | "LowestHealth" | "Exposed" | "Weighted"
     Hysteresis         = 0.15,
 
-    -- predicts
+    -- Prediction
     Prediction         = true,
     ProjectileSpeed    = 1500,
     Gravity            = 196.2,
     RecoilComp         = 0,
 
-    -- humanization
+    -- Humanization
     Humanization       = true,
     Strength           = 0.6,
     JitterRadius       = 0.28,
     TimingJitterMs     = 8,
     AccuracyCap        = 0.8,
 
-    -- perf
+    -- Performance
     UpdateHz           = 45,
     OverlayHz          = 30,
     MaxCandidates      = 24,
     VisThrottleMs      = 80,
 
-    -- hotkeys
+    -- Hotkeys
     KeyToggle          = "E",
     KeyOverlay         = "F2",
     KeyPanic           = "F4",
 
-    -- indicator
+    -- Indicator
     HighlightTarget    = true,
 }
 
@@ -125,8 +135,8 @@ local CFG = {
 -- state
 --==============================================================
 local State = {
-    target       = nil,   -- Model
-    targetPart   = nil,   -- BasePart to aim at
+    target       = nil,
+    targetPart   = nil,
     targetPos    = V3(0,0,0),
     targetVel    = V3(0,0,0),
     targetScore  = 0,
@@ -138,18 +148,29 @@ local State = {
     lastFOVHash  = -1,
     panel        = nil,
 }
+
 local Candidates, CAND_N = {}, 0
 
 --==============================================================
--- 👀
+-- helpers
 --==============================================================
 local HIT_PARTS = {
     "Head","UpperTorso","Torso","LowerTorso","HumanoidRootPart",
     "RightUpperArm","LeftUpperArm","RightUpperLeg","LeftUpperLeg",
     "RightArm","LeftArm","RightLeg","LeftLeg",
 }
+
+local function getCamera()
+    local cam = Workspace.CurrentCamera
+    return cam or nil
+end
+
 local function getHumanoid(m) return m and m:FindFirstChildOfClass("Humanoid") end
-local function alive(m) local h = getHumanoid(m) return h and h.Health > 0 end
+local function alive(m)
+    local h = getHumanoid(m)
+    return h and h.Health > 0
+end
+
 local function knocked(m)
     local h = getHumanoid(m)
     if not h then return false end
@@ -158,12 +179,27 @@ local function knocked(m)
     pcall(function() stateName = h:GetState().Name end)
     return stateName == "Physics" or stateName == "FallingDown" or stateName == "Ragdoll"
 end
-local function getTeam(p) local ok, t = pcall(function() return p.Team end) return ok and t or nil end
-local function localTool() return LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool") end
-local function targetHasTool(m) return m and m:FindFirstChildOfClass("Tool") end
-local function isPlayerModel(m) return Players:GetPlayerFromCharacter(m) ~= nil end
+
+local function getTeam(p)
+    local ok, t = pcall(function() return p.Team end)
+    return ok and t or nil
+end
+
+local function localTool()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChildOfClass("Tool")
+end
+
+local function targetHasTool(m)
+    return m and m:FindFirstChildOfClass("Tool")
+end
+
+local function isPlayerModel(m)
+    return Players:GetPlayerFromCharacter(m) ~= nil
+end
+
 local function isNPCModel(m)
-    return m and m:FindFirstChildOfClass("Humanoid") and not isPlayerModel(m)
+    return m and getHumanoid(m) and not isPlayerModel(m)
 end
 
 local function getPart(model, preferred)
@@ -181,25 +217,38 @@ end
 local function angleTo(pos, from, look)
     local d = pos - from
     local l1, l2 = d.Magnitude, look.Magnitude
-    if l1 == 0 or l2 == 0 then return 180 end
+    if l1 < 0.001 or l2 < 0.001 then return 180 end
     local dot = (d.X*look.X + d.Y*look.Y + d.Z*look.Z) / (l1*l2)
     return deg(acos(clamp(dot, -1, 1)))
 end
 
-local function wallVisible(part)
+local function wallVisible(part, model)
     if not part or not part.Parent then return false end
-    local cam = Camera.CFrame.Position
+    local cam = getCamera()
+    if not cam then return false end
+    local camPos = cam.CFrame.Position
+    
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = { LocalPlayer.Character, part.Parent }
-    local hit = Workspace:Raycast(cam, part.Position - cam, params)
-    return hit == nil or hit.Instance:IsDescendantOf(part.Parent)
+    params.FilterDescendantsInstances = {}
+    
+    -- Exclude Self
+    local char = LocalPlayer.Character
+    if char then table.insert(params.FilterDescendantsInstances, char) end
+    
+    -- Exclude Target Model to avoid internal parts
+    if model then table.insert(params.FilterDescendantsInstances, model) end
+    
+    local hit = Workspace:Raycast(camPos, part.Position - camPos, params)
+    return hit == nil or hit.Instance:IsDescendantOf(model)
 end
 
 --==============================================================
 -- scanners
 --==============================================================
 local function scoreFor(model, part, myPos, look, myTeam)
+    if not model or not part or not part.Parent then return -1 end
+    
     local dist = (part.Position - myPos).Magnitude
     if dist > CFG.MaxDistance then return -1 end
     local ang = angleTo(part.Position, myPos, look)
@@ -217,7 +266,9 @@ local function scoreFor(model, part, myPos, look, myTeam)
 
     local healthScore = 1
     local hum = getHumanoid(model)
-    if hum then healthScore = 1 - (hum.Health / math.max(hum.MaxHealth, 1)) end
+    if hum and hum.MaxHealth > 0 then
+        healthScore = 1 - (hum.Health / hum.MaxHealth)
+    end
 
     local fovScore  = 1 - (ang / (CFG.FOV * 0.5 + 0.001))
     local distScore = 1 - (dist / CFG.MaxDistance)
@@ -236,7 +287,8 @@ local function scoreFor(model, part, myPos, look, myTeam)
     if CFG.Humanization and CFG.Strength > 0 then
         score = score + (rand() - 0.5) * 0.15 * CFG.Strength
     end
-    return score
+    
+    return math.clamp(score, 0, 1)
 end
 
 local function rebuildCandidates()
@@ -244,9 +296,13 @@ local function rebuildCandidates()
     local char = LocalPlayer.Character
     if not char then return end
     local myTeam = getTeam(LocalPlayer)
-    local myPos  = Camera.CFrame.Position
-    local look   = Camera.CFrame.LookVector
+    local cam = getCamera()
+    if not cam then return end
+    
+    local myPos  = cam.CFrame.Position
+    local look   = cam.CFrame.LookVector
 
+    -- Scanning (players)
     for _, player in ipairs(Players:GetPlayers()) do
         if CAND_N >= CFG.MaxCandidates then break end
         if player ~= LocalPlayer then
@@ -254,8 +310,8 @@ local function rebuildCandidates()
             if c then
                 local part = getPart(c, CFG.Bone)
                 if part then
-                    local ok, s = pcall(scoreFor, c, part, myPos, look, myTeam)
-                    if ok and s > 0 then
+                    local s = scoreFor(c, part, myPos, look, myTeam)
+                    if s > 0 then
                         CAND_N = CAND_N + 1
                         local slot = Candidates[CAND_N] or {}
                         Candidates[CAND_N] = slot
@@ -265,14 +321,16 @@ local function rebuildCandidates()
             end
         end
     end
+
+    -- Scanning (NPCs)
     if CFG.NPC then
         for _, obj in ipairs(Workspace:GetChildren()) do
             if CAND_N >= CFG.MaxCandidates then break end
             if obj:IsA("Model") and isNPCModel(obj) then
                 local part = getPart(obj, CFG.Bone)
                 if part then
-                    local ok, s = pcall(scoreFor, obj, part, myPos, look, myTeam)
-                    if ok and s > 0 then
+                    local s = scoreFor(obj, part, myPos, look, myTeam)
+                    if s > 0 then
                         CAND_N = CAND_N + 1
                         local slot = Candidates[CAND_N] or {}
                         Candidates[CAND_N] = slot
@@ -289,80 +347,107 @@ local function chooseTarget()
     local t = now() * 1000
     local canRay = (t - State.lastVisCheck) >= CFG.VisThrottleMs
     local totalW = 0
+    local visCount = 0
+
     for i = 1, CAND_N do
         local c = Candidates[i]
         local vis = true
         if CFG.WallCheck and canRay then
-            vis = wallVisible(c.part)
-            State.lastVisCheck = t
+            vis = wallVisible(c.part, c.model)
         end
         c._vis = vis
-        if vis then totalW = totalW + math.max(c.score, 0.001) end
+        if vis then
+            totalW = totalW + math.max(c.score, 0.001)
+            visCount = visCount + 1
+        end
     end
-    if totalW <= 0 then return nil end
 
-    -- hysteris
+    if totalW <= 0 or visCount == 0 then return nil end
+
+    -- Hysteresis
     local current = State.target
-    if current then
+    if current and current.Parent then
         for i = 1, CAND_N do
             local c = Candidates[i]
             if c.model == current and c._vis then
                 local thresh = State.targetScore * (1 + CFG.Hysteresis * CFG.Strength)
-                local better
+                local foundBetter = false
                 for j = 1, CAND_N do
                     local d = Candidates[j]
                     if d._vis and d.model ~= current and d.score > thresh then
-                        if not better or d.score > better.score then better = d end
+                        if d.score >= thresh then foundBetter = true end
                     end
                 end
-                if not better then
-                    return current, c.part, c.score, c.part.Position,
-                        c.part.AssemblyLinearVelocity
+                if not foundBetter then
+                    return current, c.part, c.score, c.part.Position, c.part.AssemblyLinearVelocity
                 end
             end
         end
     end
 
-    local pick, acc = rand() * totalW, 0
+    -- Weighted Random
+    local pick = rand() * totalW
+    local acc = 0
     for i = 1, CAND_N do
         local c = Candidates[i]
         if c._vis then
             acc = acc + math.max(c.score, 0.001)
             if acc >= pick then
                 return c.model, c.part, c.score, c.part.Position,
-                    c.part.AssemblyLinearVelocity or V3(0,0,0)
+                    c.part.AssemblyLinearVelocity
             end
         end
     end
 end
 
 --==============================================================
--- math/humanization
+-- humanization
 --==============================================================
 local function sampleTri(minV, maxV, mode)
+    if minV == maxV then return minV end
     local u = rand()
     local f = (mode - minV) / (maxV - minV)
-    if u < f then return minV + sqrt(u * (maxV - minV) * (mode - minV))
-    else return maxV - sqrt((1 - u) * (maxV - minV) * (maxV - mode)) end
+    if u < f then 
+        local diff = (maxV - minV) * (mode - minV)
+        return minV + math.sqrt(math.abs(u * diff)) 
+    else 
+        local diff = (maxV - minV) * (maxV - mode)
+        return maxV - math.sqrt(math.abs((1 - u) * diff)) 
+    end
 end
 
 local function humanizePartPos(part, model)
+    if not part or not part.Parent then return part and part.Position or V3(0,0,0) end
+    
     if not CFG.Humanization or CFG.Strength <= 0 then return part.Position end
-    local r = CFG.JitterRadius * CFG.Strength
+    local r = math.max(0, CFG.JitterRadius * CFG.Strength)
+    if r <= 0.001 then return part.Position end
+    
+    local sz = part.Size
+    local safety = math.min(sz.X, sz.Y, sz.Z)
+    if safety <= 0.01 then return part.Position end
+    
     local mem = State.memOffsets[model]
     local last = mem and mem.last
     local ox, oy, oz, tries = 0, 0, 0, 0
+    
     repeat
         ox = sampleTri(-r, r, 0)
         oy = sampleTri(-r, r, 0)
         oz = sampleTri(-r, r, 0)
         tries = tries + 1
-    until (not last) or tries >= 3 or (V3(ox,oy,oz) - last).Magnitude > r * 0.05
-    local sz = part.Size
-    local maxOff = math.min(sz.X, sz.Y, sz.Z) * CFG.AccuracyCap
+    until tries >= 5 or (last and (V3(ox,oy,oz) - last).Magnitude > r * 0.2)
+    
+    local maxOff = safety * CFG.AccuracyCap
     local off = V3(ox, oy, oz)
-    if off.Magnitude > maxOff then off = off * (maxOff / off.Magnitude) end
+    if off.Magnitude > maxOff then
+        off = off * (maxOff / off.Magnitude)
+    end
+    
     State.memOffsets[model] = { last = off, count = (mem and mem.count or 0) + 1 }
+    
+    if off.X ~= off.X or off.Y ~= off.Y or off.Z ~= off.Z then return part.Position end
+    
     return part.Position + off
 end
 
@@ -375,69 +460,91 @@ local function humanizeDelay()
 end
 
 --==============================================================
--- projection
+-- predicting
 --==============================================================
 local function predictPos(part, basePos, timeAheadMs)
     if not CFG.Prediction or not part then return basePos end
-    local dist = (basePos - Camera.CFrame.Position).Magnitude
+    
+    local cam = getCamera()
+    if not cam then return basePos end
+    
+    local dist = (basePos - cam.CFrame.Position).Magnitude
     local speed = math.max(CFG.ProjectileSpeed, 1)
     local t = dist / speed
-    if timeAheadMs then t = t + timeAheadMs / 1000 end
-    local vel = part.AssemblyLinearVelocity
-    local p = basePos + vel * t
+    if timeAheadMs and timeAheadMs > 0 then t = t + timeAheadMs / 1000 end
+    
+    if t < 0 then t = 0 end
+    
+    local vel = part.AssemblyLinearVelocity or V3(0,0,0)
+    local p = basePos + (vel * t)
     p = p - V3(0, 0.5 * CFG.Gravity * t * t, 0)
+    
+    if p.X ~= p.X or p.Y ~= p.Y or p.Z ~= p.Z then return basePos end
     return p
 end
 
 --==============================================================
--- methods
+-- AIM methods
 --==============================================================
 local function aimCamera(targetPos, dt)
-    local camPos = Camera.CFrame.Position
-    local cur = Camera.CFrame
+    local cam = getCamera()
+    if not cam or not cam.Parent then return end
+    
+    local camPos = cam.CFrame.Position
+    local cur = cam.CFrame
     local want = CFrame.lookAt(camPos, targetPos)
+    
     local smoothing = CFG.Smoothing
     if smoothing.Enabled then
-        local alpha = smoothing.Speed
+        local baseAlpha = smoothing.Speed
         if smoothing.Profile == "Exp" then
-            alpha = 1 - math.exp(-smoothing.Speed * 12 * (dt or 1/60))
+            baseAlpha = 1 - math.exp(-smoothing.Speed * 60 * (dt or 1/60))
         elseif smoothing.Profile == "Humanized" then
-            local base = 1 - math.exp(-smoothing.Speed * 12 * (dt or 1/60))
-            alpha = clamp(base * (0.8 + rand() * 0.4), 0, 1)
+            local raw = 1 - math.exp(-smoothing.Speed * 60 * (dt or 1/60))
+            baseAlpha = clamp(raw * (0.8 + rand() * 0.4), 0.05, 1)
         end
-        local angle = clamp(smoothing.MaxDegPerSec * (dt or 1/60), 0, 180)
-        alpha = math.min(alpha, angle / math.max(angleTo(targetPos, camPos, cur.LookVector), 0.001))
-        Camera.CFrame = cur:Lerp(want, alpha)
+        
+        local angle = angleTo(targetPos, camPos, cur.LookVector)
+        local maxAlpha = math.min(1, (smoothing.MaxDegPerSec * (dt or 1/60)) / math.max(angle, 0.001))
+        local alpha = math.min(baseAlpha, maxAlpha)
+        
+        cam.CFrame = cur:Lerp(want, alpha)
     else
-        Camera.CFrame = want
+        cam.CFrame = want
     end
 end
 
 local function aimMouse(targetPos, dt)
-    local camPos = Camera.CFrame.Position
-    local cur = Camera.CFrame
+    local cam = getCamera()
+    if not cam or not cam.Parent then return end
+    
+    local camPos = cam.CFrame.Position
+    local cur = cam.CFrame
     local want = CFrame.lookAt(camPos, targetPos)
+    
     local alpha = CFG.Smoothing.Enabled and CFG.Smoothing.Speed or 1
     local blended = cur:Lerp(want, alpha)
-    -- move mouse via engine API so view follows
+    
     if mousemoverel then
-        local _, scrPos = Camera:WorldToViewportPoint(targetPos)
-        local center = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
+        local _, scrPos = cam:WorldToViewportPoint(targetPos)
+        local center = V2(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
         local delta = scrPos - center
-        mousemoverel(delta.X * alpha * 0.2, delta.Y * alpha * 0.2)
+        mousemoverel(delta.X * alpha, delta.Y * alpha)
     end
-    Camera.CFrame = blended
+    
+    cam.CFrame = blended
 end
 
 local function aimInputDelta(targetPos, dt)
-    -- Keep camera fixed; nudge mouse input through UserInputService if possible
+    local cam = getCamera()
+    if not cam or not cam.Parent then return end
+    
     if CFG.Smoothing.Enabled then
-        local camPos = Camera.CFrame.Position
-        local cur = Camera.CFrame
-        local want = CFrame.lookAt(camPos, targetPos)
-        Camera.CFrame = cur:Lerp(want, CFG.Smoothing.Speed)
+        local cur = cam.CFrame
+        local want = CFrame.lookAt(cam.CFrame.Position, targetPos)
+        cam.CFrame = cur:Lerp(want, CFG.Smoothing.Speed)
     else
-        Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, targetPos)
+        cam.CFrame = CFrame.lookAt(cam.CFrame.Position, targetPos)
     end
 end
 
@@ -447,27 +554,18 @@ local METHOD_TABLE = {
     InputDelta = aimInputDelta,
 }
 
---==============================================================
--- fallback options 
---==============================================================
-local METHOD_ORDER = { "Camera", "Mouse", "InputDelta" }
 local function runAimLayer(targetPos, dt)
     local chosen = CFG.Mode
-    local ok, err = pcall(METHOD_TABLE[chosen], targetPos, dt)
-    if ok then State.method = chosen return end
-    for _, alt in ipairs(METHOD_ORDER) do
-        if alt ~= chosen and METHOD_TABLE[alt] then
-            local ok2 = pcall(METHOD_TABLE[alt], targetPos, dt)
-            if ok2 then State.method = alt return end
-        end
-    end
-    State.method = "None"
+    if not METHOD_TABLE[chosen] then return end
+    
+    pcall(METHOD_TABLE[chosen], targetPos, dt)
 end
 
 --==============================================================
--- FOV
+-- FOV Overlay
 --==============================================================
-local FOVOverlay = {} do
+local FOVOverlay = {}
+local function initFOVOverlay()
     local gui = Instance.new("ScreenGui")
     gui.Name = "AimbotFOVOverlay"
     gui.ResetOnSpawn = false
@@ -494,24 +592,31 @@ local FOVOverlay = {} do
     local lastHash = -1
     local accum = 0
     local overlayDt = 1 / CFG.OverlayHz
-    local function cfgHash() return CFG.FOV * 13 end
 
     function FOVOverlay.update(dt)
         if not CFG.ShowFOV then
             if ring.Visible then ring.Visible = false end
             return
         end
-        accum = accum + dt
+        accum = accum + (dt or 0.01)
         if accum < overlayDt then return end
         accum = 0
-        local vp = Camera.ViewportSize
+
+        local cam = getCamera()
+        if not cam then return end
+        
+        local vp = cam.ViewportSize
         local fovRad = math.rad(CFG.FOV * 0.5)
-        local radius = math.tan(fovRad) * (vp.X * 0.5) / math.tan(math.rad(Camera.FieldOfView * 0.5))
+        local camFOV = math.rad(cam.FieldOfView * 0.5)
+        
+        local radius = math.tan(fovRad) * (vp.X * 0.5) / math.tan(camFOV)
         local size = math.max(radius * 2, 8)
         local cx = vp.X * 0.5 - size * 0.5
         local cy = vp.Y * 0.5 - size * 0.5
+        
         if not ring.Visible then ring.Visible = true end
-        local hash = size * 7 + vp.X * 3 + cfgHash()
+        
+        local hash = size * 7 + vp.X * 3 + CFG.FOV * 13
         if hash ~= lastHash then
             ring.Size = UDim2.fromOffset(size, size)
             ring.Position = UDim2.fromOffset(cx, cy)
@@ -520,63 +625,75 @@ local FOVOverlay = {} do
     end
 
     function FOVOverlay.destroy()
-        if gui then gui:Destroy() end
+        if gui and gui.Parent then gui:Destroy() end
     end
 end
+initFOVOverlay()
 
 --==============================================================
 -- indicator
 --==============================================================
-local Indicator = {} do
-    local live = setmetatable({}, { __mode = "k" })
-    function Indicator.set(model)
-        if not CFG.HighlightTarget then
-            for m, h in pairs(live) do if h.Parent then h:Destroy() end live[m] = nil end
-            return
+local Indicator = {}
+local live = setmetatable({}, { __mode = "k" })
+
+function Indicator.set(model)
+    if not model or not model.Parent then return end
+    
+    if not CFG.HighlightTarget then
+        for m, h in pairs(live) do 
+            if h.Parent then h:Destroy() end 
+            live[m] = nil 
         end
-        for m, h in pairs(live) do
-            if m ~= model then
-                if h.Parent then h:Destroy() end
-                live[m] = nil
-            end
-        end
-        if model then
-            local h = live[model]
-            if not h or not h.Parent then
-                h = Instance.new("Highlight")
-                h.Name = "AimbotTarget"
-                h.FillColor = Color3.fromRGB(255, 118, 61)
-                h.OutlineColor = Color3.fromRGB(255, 255, 255)
-                h.FillTransparency = 0.6
-                h.OutlineTransparency = 0
-                h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                h.Parent = model
-                live[model] = h
-            end
+        return
+    end
+    
+    for m, h in pairs(live) do
+        if m ~= model then
+            if h.Parent then h:Destroy() end
+            live[m] = nil
         end
     end
-    function Indicator.clear()
-        for m, h in pairs(live) do if h.Parent then h:Destroy() end live[m] = nil end
+    
+    local h = live[model]
+    if not h or not h.Parent then
+        h = Instance.new("Highlight")
+        h.Name = "AimbotTarget"
+        h.FillColor = Color3.fromRGB(255, 118, 61)
+        h.OutlineColor = Color3.fromRGB(255, 255, 255)
+        h.FillTransparency = 0.6
+        h.OutlineTransparency = 0
+        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        h.Parent = model
+        live[model] = h
+    end
+end
+
+function Indicator.clear()
+    for m, h in pairs(live) do 
+        if h.Parent then h:Destroy() end 
+        live[m] = nil 
     end
 end
 
 --==============================================================
--- hmm
+-- main
 --==============================================================
 local accum = 0
 local INPUT_DT = 1 / CFG.UpdateHz
+
 local function step(dt)
     if State.disabled then return end
-    local currentCamera = Workspace.CurrentCamera
-    if not currentCamera then return end
-    Camera = currentCamera
+    local cam = getCamera()
+    if not cam then return end
+    
     FOVOverlay.update(dt)
-    accum = accum + dt
+    accum = accum + (dt or 0.01)
     if accum < INPUT_DT then return end
     accum = 0
 
     rebuildCandidates()
     local model, part, score, pos, vel = chooseTarget()
+    
     if model and part then
         State.target     = model
         State.targetPart = part
@@ -593,36 +710,44 @@ local function step(dt)
         local base = humanizePartPos(State.targetPart, State.target)
         local delayed = humanizeDelay()
         local aimPos = predictPos(State.targetPart, base, delayed * 1000)
-        if CFG.RecoilComp > 0 and State.targetPart then
+        if CFG.RecoilComp > 0 then
             aimPos = aimPos + V3(0, CFG.RecoilComp, 0)
         end
         runAimLayer(aimPos, dt)
     end
 end
 
-local conn = RunService.RenderStepped:Connect(step)
-onUnload(function() conn:Disconnect() end)
+local conn = RunService.RenderStepped:Connect(function(dt)
+    if not State.disabled then pcall(step, dt) end
+end)
+onUnload(function() if conn then conn:Disconnect() end end)
 
 --==============================================================
--- hotkeys
+-- Hotkeys
 --==============================================================
+local function getKeyCode(codeName)
+    return Enum.KeyCode[codeName] or codeName
+end
+
 local kconn = UserInput.InputBegan:Connect(function(input, gp)
     if gp then return end
-    if input.KeyCode == Enum.KeyCode[CFG.KeyToggle] then
+    local key = input.KeyCode
+    
+    if key == getKeyCode(CFG.KeyToggle) then
         CFG.Enabled = not CFG.Enabled
-    elseif input.KeyCode == Enum.KeyCode[CFG.KeyOverlay] then
+    elseif key == getKeyCode(CFG.KeyOverlay) then
         CFG.ShowFOV = not CFG.ShowFOV
         if not CFG.ShowFOV then FOVOverlay.update(1) end
-    elseif input.KeyCode == Enum.KeyCode[CFG.KeyPanic] then
+    elseif key == getKeyCode(CFG.KeyPanic) then
         State.disabled = true
         Indicator.clear()
         print("[Aimbot] PANIC — aimbot disabled.")
     end
 end)
-onUnload(function() kconn:Disconnect() end)
+onUnload(function() if kconn then kconn:Disconnect() end end)
 
 --==============================================================
--- deividcomsono/Obsidian
+-- UI
 --==============================================================
 local Window = Library:CreateWindow({
     Title = "Universal Aimbot",
@@ -639,10 +764,10 @@ local Tabs = {
     Info   = Window:AddTab("Info"),
 }
 
--- AIM tab
+-- Aim tab
 local aimGB = Tabs.Aim:AddLeftGroupbox("Aim")
-aimGB:AddToggle("Enabled", {
-    Text = "Aimbot is enabled",
+aimGB:AddToggle("Enable", {
+    Text = "Aimbot Enabled",
     Default = CFG.Enabled,
     Callback = function(v) CFG.Enabled = v end,
 })
@@ -658,17 +783,26 @@ aimGB:AddSlider("MaxDist", {
     Default = CFG.MaxDistance,
     Callback = function(v) CFG.MaxDistance = v end,
 })
+
+local modeValues = { "Camera", "Mouse", "InputDelta" }
+local modeIdx = 1
+for i,v in ipairs(modeValues) do if v == CFG.Mode then modeIdx = i; break end end
+
 aimGB:AddDropdown("Mode", {
     Text = "Aim method",
-    Values = { "Camera", "Mouse", "InputDelta" },
-    Default = CFG.Mode,
-    Callback = function(v) CFG.Mode = v end,
+    Values = modeValues,
+    Default = modeIdx,
+    Callback = function(v) CFG.Mode = modeValues[v] end,
 })
+
+local boneIdx = 1
+for i,v in ipairs(HIT_PARTS) do if v == CFG.Bone then boneIdx = i; break end end
+
 aimGB:AddDropdown("Bone", {
     Text = "Target bone",
     Values = HIT_PARTS,
-    Default = CFG.Bone,
-    Callback = function(v) CFG.Bone = v end,
+    Default = boneIdx,
+    Callback = function(v) CFG.Bone = HIT_PARTS[v] end,
 })
 
 local smoothGB = Tabs.Aim:AddRightGroupbox("Smoothing")
@@ -677,19 +811,26 @@ smoothGB:AddToggle("SmoothEn", {
     Default = CFG.Smoothing.Enabled,
     Callback = function(v) CFG.Smoothing.Enabled = v end,
 })
-smoothGB:AddDropdown("SmoothProf", {
+
+local profIdx = 1
+local profs = { "Linear", "Exp", "Humanized" }
+for i,v in ipairs(profs) do if v == CFG.Smoothing.Profile then profIdx = i; break end end
+
+smoothGB:AddDropdown("Profile", {
     Text = "Profile",
-    Values = { "Linear", "Exp", "Humanized" },
-    Default = CFG.Smoothing.Profile,
-    Callback = function(v) CFG.Smoothing.Profile = v end,
+    Values = profs,
+    Default = profIdx,
+    Callback = function(v) CFG.Smoothing.Profile = profs[v] end,
 })
-smoothGB:AddSlider("SmoothSpeed", {
+
+smoothGB:AddSlider("Speed", {
     Text = "Speed",
     Min = 0.05, Max = 1, Rounding = 2,
     Default = CFG.Smoothing.Speed,
     Callback = function(v) CFG.Smoothing.Speed = v end,
 })
-smoothGB:AddSlider("SmoothDeg", {
+
+smoothGB:AddSlider("MaxDeg", {
     Text = "Max °/sec",
     Min = 60, Max = 1440, Rounding = 0,
     Default = CFG.Smoothing.MaxDegPerSec,
@@ -697,37 +838,21 @@ smoothGB:AddSlider("SmoothDeg", {
 })
 
 local filterGB = Tabs.Aim:AddLeftGroupbox("Filters")
-filterGB:AddToggle("TeamChk", {
-    Text = "Team check", Default = CFG.TeamCheck,
-    Callback = function(v) CFG.TeamCheck = v end,
-})
-filterGB:AddToggle("AliveChk", {
-    Text = "Alive check", Default = CFG.AliveCheck,
-    Callback = function(v) CFG.AliveCheck = v end,
-})
-filterGB:AddToggle("KnockChk", {
-    Text = "Dead check", Default = CFG.KnockCheck,
-    Callback = function(v) CFG.KnockCheck = v end,
-})
-filterGB:AddToggle("NPCChk", {
-    Text = "Aim NPCs", Default = CFG.NPC,
-    Callback = function(v) CFG.NPC = v end,
-})
-filterGB:AddToggle("WallChk", {
-    Text = "Wall check", Default = CFG.WallCheck,
-    Callback = function(v) CFG.WallCheck = v end,
-})
-filterGB:AddToggle("ToolChk", {
-    Text = "Target Has Tool", Default = CFG.ToolCheck,
-    Callback = function(v) CFG.ToolCheck = v end,
-})
+filterGB:AddToggle("TeamChk", { Text = "Team check", Default = CFG.TeamCheck, Callback = function(v) CFG.TeamCheck = v end })
+filterGB:AddToggle("AliveChk", { Text = "Alive check", Default = CFG.AliveCheck, Callback = function(v) CFG.AliveCheck = v end })
+filterGB:AddToggle("NPCChk", { Text = "Aim NPCs", Default = CFG.NPC, Callback = function(v) CFG.NPC = v end })
+filterGB:AddToggle("WallChk", { Text = "Wall check", Default = CFG.WallCheck, Callback = function(v) CFG.WallCheck = v end })
+
+local prioVal = { "Crosshair", "LowestHealth", "Exposed", "Weighted" }
+local prioIdx = 1
+for i,v in ipairs(prioVal) do if v == CFG.Priority then prioIdx = i; break end end
 
 local prioGB = Tabs.Aim:AddRightGroupbox("Priority")
 prioGB:AddDropdown("Priority", {
     Text = "Scoring",
-    Values = { "Crosshair", "LowestHealth", "Exposed", "Weighted" },
-    Default = CFG.Priority,
-    Callback = function(v) CFG.Priority = v end,
+    Values = prioVal,
+    Default = prioIdx,
+    Callback = function(v) CFG.Priority = prioVal[v] end,
 })
 prioGB:AddSlider("Hysteresis", {
     Text = "Switch margin", Min = 0, Max = 1, Rounding = 2,
@@ -735,14 +860,14 @@ prioGB:AddSlider("Hysteresis", {
     Callback = function(v) CFG.Hysteresis = v end,
 })
 
--- VISUAL tab 
+-- Visual tab
 local fovGB = Tabs.Visual:AddLeftGroupbox("FOV Overlay")
 fovGB:AddToggle("ShowFOV", {
     Text = "Visible FOV Ring", Default = CFG.ShowFOV,
     Callback = function(v) CFG.ShowFOV = v end,
 })
 fovGB:AddSlider("OverlayHz", {
-    Text = "Overlay Hz", Min = 5, Max = 45, Rounding = 0,
+    Text = "Overlay Hz", Min = 5, Max = 60, Rounding = 0,
     Default = CFG.OverlayHz,
     Callback = function(v) CFG.OverlayHz = v end,
 })
@@ -750,58 +875,22 @@ fovGB:AddSlider("OverlayHz", {
 local indGB = Tabs.Visual:AddRightGroupbox("Target Indicator")
 indGB:AddToggle("HiTgt", {
     Text = "Highlight Target", Default = CFG.HighlightTarget,
-    Callback = function(v) CFG.HighlightTarget = v; if not v then Indicator.clear() end end,
+    Callback = function(v) CFG.HighlightTarget = v end,
 })
 
--- HUMANIZE tab
+-- Hum tab
 local humGB = Tabs.Hum:AddLeftGroupbox("Humanization")
-humGB:AddToggle("HumEn", {
-    Text = "Enabled", Default = CFG.Humanization,
-    Callback = function(v) CFG.Humanization = v end,
-})
-humGB:AddSlider("Str", {
-    Text = "Strength (0–1)", Min = 0, Max = 1, Rounding = 2,
-    Default = CFG.Strength,
-    Callback = function(v) CFG.Strength = v end,
-})
-humGB:AddSlider("Jitter", {
-    Text = "Jitter radius", Min = 0, Max = 1.5, Rounding = 2,
-    Default = CFG.JitterRadius,
-    Callback = function(v) CFG.JitterRadius = v end,
-})
-humGB:AddSlider("DelayMs", {
-    Text = "Timing jitter (ms)", Min = 0, Max = 30, Rounding = 1,
-    Default = CFG.TimingJitterMs,
-    Callback = function(v) CFG.TimingJitterMs = v end,
-})
-humGB:AddSlider("AccCap", {
-    Text = "Accuracy cap", Min = 0.1, Max = 1, Rounding = 2,
-    Default = CFG.AccuracyCap,
-    Callback = function(v) CFG.AccuracyCap = v end,
-})
+humGB:AddToggle("HumEn", { Text = "Enabled", Default = CFG.Humanization, Callback = function(v) CFG.Humanization = v end })
+humGB:AddSlider("Str", { Text = "Strength", Min = 0, Max = 1, Rounding = 2, Default = CFG.Strength, Callback = function(v) CFG.Strength = v end })
+humGB:AddSlider("Jitter", { Text = "Jitter radius", Min = 0, Max = 1, Rounding = 2, Default = CFG.JitterRadius, Callback = function(v) CFG.JitterRadius = v end })
+humGB:AddSlider("DelayMs", { Text = "Timing jitter (ms)", Min = 0, Max = 30, Rounding = 1, Default = CFG.TimingJitterMs, Callback = function(v) CFG.TimingJitterMs = v end })
 
 local predGB = Tabs.Hum:AddRightGroupbox("Prediction")
-predGB:AddToggle("PredEn", {
-    Text = "Velocity prediction", Default = CFG.Prediction,
-    Callback = function(v) CFG.Prediction = v end,
-})
-predGB:AddSlider("ProjSpeed", {
-    Text = "Projectile speed", Min = 100, Max = 5000, Rounding = 0,
-    Default = CFG.ProjectileSpeed,
-    Callback = function(v) CFG.ProjectileSpeed = v end,
-})
-predGB:AddSlider("Grav", {
-    Text = "Gravity", Min = 0, Max = 500, Rounding = 1,
-    Default = CFG.Gravity,
-    Callback = function(v) CFG.Gravity = v end,
-})
-predGB:AddSlider("Recoil", {
-    Text = "Recoil Comp (studs)", Min = 0, Max = 5, Rounding = 2,
-    Default = CFG.RecoilComp,
-    Callback = function(v) CFG.RecoilComp = v end,
-})
+predGB:AddToggle("PredEn", { Text = "Velocity prediction", Default = CFG.Prediction, Callback = function(v) CFG.Prediction = v end })
+predGB:AddSlider("ProjSpeed", { Text = "Projectile speed", Min = 100, Max = 5000, Rounding = 0, Default = CFG.ProjectileSpeed, Callback = function(v) CFG.ProjectileSpeed = v end })
+predGB:AddSlider("Recoil", { Text = "Recoil Comp", Min = 0, Max = 5, Rounding = 2, Default = CFG.RecoilComp, Callback = function(v) CFG.RecoilComp = v end })
 
--- PERF tab
+-- Perf tab
 local perfGB = Tabs.Perf:AddLeftGroupbox("Performance")
 perfGB:AddSlider("UpdateHz", {
     Text = "Target Update Hz", Min = 10, Max = 60, Rounding = 0,
@@ -812,11 +901,6 @@ perfGB:AddSlider("MaxCand", {
     Text = "Max Candidates", Min = 4, Max = 64, Rounding = 0,
     Default = CFG.MaxCandidates,
     Callback = function(v) CFG.MaxCandidates = v end,
-})
-perfGB:AddSlider("VisMs", {
-    Text = "Visibility Throttle (ms)", Min = 0, Max = 400, Rounding = 0,
-    Default = CFG.VisThrottleMs,
-    Callback = function(v) CFG.VisThrottleMs = v end,
 })
 
 local hkGB = Tabs.Perf:AddRightGroupbox("Hotkeys")
@@ -831,37 +915,27 @@ hkGB:AddKeyPicker("KeyOverlay", {
     ChangedCallback = function(keyCode) CFG.KeyOverlay = keyCode and keyCode.Name or "F2" end,
 })
 hkGB:AddKeyPicker("KeyPanic", {
-    Text = "Panic (disable)", Mode = "Toggle",
+    Text = "Panic", Mode = "Toggle",
     Default = CFG.KeyPanic,
     ChangedCallback = function(keyCode) CFG.KeyPanic = keyCode and keyCode.Name or "F4" end,
 })
 
--- INFO TAB
+-- Info tab
 local infoGB = Tabs.Info:AddLeftGroupbox("State")
 local statusLabel = infoGB:AddLabel("Target: —\nMethod: —")
+
 infoGB:AddButton({
     Text = "Print Status",
     Func = function()
-        print(string.format("[Aimbot] target=%s method=%s fov=%.0f str=%.2f shots=%d",
+        print(string.format("[Aimbot] target=%s method=%s fov=%.0f str=%.2f",
             State.target and State.target.Name or "nil",
-            State.method, CFG.FOV, CFG.Strength, State.shots or 0))
-    end,
-})
-infoGB:AddButton({
-    Text = "Compatibility Probe",
-    Func = function()
-        local report = {}
-        for _, m in ipairs(METHOD_ORDER) do
-            local ok = pcall(METHOD_TABLE[m], Camera.CFrame.Position + Camera.CFrame.LookVector * 30, 1/60)
-            table.insert(report, m .. "=" .. (ok and "OK" or "FAIL"))
-        end
-        print("[Aimbot] Probe:", table.concat(report, " "))
+            State.method, CFG.FOV, CFG.Strength))
     end,
 })
 
 local unloadGB = Tabs.Info:AddRightGroupbox("Lifecycle")
 unloadGB:AddButton({
-    Text = "Unload (restore hooks)",
+    Text = "Unload",
     Func = function()
         State.disabled = true
         Indicator.clear()
@@ -869,7 +943,7 @@ unloadGB:AddButton({
         for i = 1, #unhookRefs do pcall(unhookRefs[i]) end
         unhookRefs = {}
         if Window and Window.Destroy then pcall(Window.Destroy, Window) end
-        print("[Aimbot] is unloaded.")
+        print("[Aimbot] Unloaded.")
     end,
 })
 unloadGB:AddButton({
@@ -877,9 +951,7 @@ unloadGB:AddButton({
     Func = function() State.disabled = false end,
 })
 
---==============================================================
--- status update
---==============================================================
+-- Status Update
 local lastInfo = 0
 local function updateInfo()
     local t = now()
@@ -889,11 +961,10 @@ local function updateInfo()
         pcall(statusLabel.SetText, statusLabel, string.format(
             "Target: %s\nMethod: %s\nFOV: %d  Str: %.2f",
             State.target and State.target.Name or "—",
-            State.method, CFG.FOV, CFG.Strength))
+            State.method or "None", CFG.FOV, CFG.Strength))
     end
 end
-onUnload(function() end)
-local infoConn = RunService.Heartbeat:Connect(updateInfo)
-onUnload(function() infoConn:Disconnect() end)
+local infoConn = RunService.Heartbeat:Connect(function() pcall(updateInfo) end)
+onUnload(function() if infoConn then infoConn:Disconnect() end end)
 
-print("[Aimbot] is ready. Obsidian UI built. FOV=" .. CFG.FOV)
+print("[Aimbot] is ready. FOV=" .. CFG.FOV .. " Hz=" .. CFG.UpdateHz)
