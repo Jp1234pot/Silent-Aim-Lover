@@ -1319,6 +1319,10 @@ end)
 
 local MOVINGSCREENS = false
 local TIMESTAMP = 0
+_G.NDS_SERVER_ADMIN_UNLOAD = function()
+    running = false
+end
+
 if TOUCH then
     trackedSignal(UserInputService.TouchTapInWorld):Connect(function(positions, processedByUI)
         if processedByUI or not MOBILE_ACTION_PENDING then return end
