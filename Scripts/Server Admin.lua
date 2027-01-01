@@ -1267,10 +1267,11 @@ end)
 local MOVINGSCREENS = false
 local TIMESTAMP = 0
 if TOUCH then
-    UserInputService.TouchTapInWorld:Connect(function(position, processedByUI)
+    UserInputService.TouchTapInWorld:Connect(function(positions, processedByUI)
         if processedByUI or not MOBILE_ACTION_PENDING then return end
         local camera = Workspace.CurrentCamera
-        if not camera then return end
+        local position = typeof(positions) == "Vector2" and positions or positions and positions[1]
+        if not camera or not position then return end
         local ray = camera:ViewportPointToRay(position.X, position.Y)
         local params = RaycastParams.new()
         params.FilterType = Enum.RaycastFilterType.Exclude
