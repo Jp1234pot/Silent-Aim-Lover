@@ -37,6 +37,7 @@ pcall(function()
     })
 end)
 
+local MOBILE_ACTION_PENDING = nil
 local SONG_URL = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Server%20Admin%20Soundtrack.mp3"
 local SONG_FILE = "Server Admin Soundtrack.mp3"
 local SONG_ASSET
@@ -76,7 +77,7 @@ FLOOR = math.floor
 
 -- Soundtrack
 local sound = Instance.new("Sound")
-sound.SoundId = getcustomasset("Server Admin Soundtrack.mp3")
+sound.SoundId = SONG_ASSET or "rbxassetid://0"
 sound.Volume = 2
 sound.Looped = true
 sound.Parent = RootPart
@@ -201,7 +202,8 @@ end
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
-		NEWMESH.MeshType = MESHTYPE
+        local meshType = type(MESHTYPE) == "string" and Enum.MeshType[MESHTYPE] or MESHTYPE
+		NEWMESH.MeshType = meshType or Enum.MeshType.Sphere
 		if MESHID ~= "nil" and MESHID ~= "" then
 			NEWMESH.MeshId = "http://www.roblox.com/asset/?id="..MESHID
 		end
@@ -230,7 +232,8 @@ function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRI
 	NEWPART.Name = NAME
 	NEWPART.Size = SIZE
 	NEWPART.Position = Torso.Position
-	NEWPART.Material = MATERIAL
+    local resolvedMaterial = type(MATERIAL) == "string" and Enum.Material[MATERIAL] or MATERIAL
+    NEWPART.Material = resolvedMaterial or Enum.Material.Plastic
 	NEWPART:BreakJoints()
 	NEWPART.Parent = PARENT
 	return NEWPART
@@ -681,10 +684,15 @@ function IntroThing()
 	ATTACK = true
 	Rooted = true
 	RootJoint.C0 = ROOTC0
-	CONNECT = Mouse.KeyDown:Connect(function(NEWKEY)
+	local INTRO_FINISHED = false
+    local TOUCH_INTRO_CONN
+    local function finishIntro()
+        if INTRO_FINISHED then return end
 		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
 		if HITFLOOR then
-			CONNECT:Disconnect()
+            INTRO_FINISHED = true
+            if CONNECT then CONNECT:Disconnect() end
+            if TOUCH_INTRO_CONN then TOUCH_INTRO_CONN:Disconnect() end
 			local SOUND = CreateSound(606241996, Effects, 5, 1)
 			coroutine.resume(coroutine.create(function()
 				repeat Swait() SOUND.Parent = Effects until SOUND.Playing == false
@@ -816,8 +824,14 @@ function IntroThing()
 			GLASSESWLD = HELDWELD
 			ATTACK = false
 			Rooted = false
-		end
-	end)
+        end
+    end
+    CONNECT = Mouse.KeyDown:Connect(finishIntro)
+    if UserInputService.TouchEnabled then
+        TOUCH_INTRO_CONN = UserInputService.TouchTapInWorld:Connect(function(_, processedByUI)
+            if not processedByUI then finishIntro() end
+        end)
+    end
 end
 function Screening(Text,FinishesMoveEnd,WaitTillFinished)
 	local SCREEN = CreatePart(3, Effects, "Neon", 0, 1, BRICKC("Cyan"), "SCREEN", VT(2.5,0.8,0)*1.5, false)
@@ -896,13 +910,14 @@ local TpTo = function(targetPosition)
 	local SCR, TEXT = Screening("",false,true)
 	for i = 1, 35 do
 		Swait()
-		local TPSPOT = "TPTO: ["..math.ceil(Mouse.Hit.p.X).."."..math.ceil(Mouse.Hit.p.Y+3.15).."."..math.ceil(Mouse.Hit.p.Z).."]"
+		local point = targetPosition or Mouse.Hit.Position
+        local TPSPOT = "TPTO: ["..math.ceil(point.X).."."..math.ceil(point.Y+3.15).."."..math.ceil(point.Z).."]"
 		TEXT.Text = TPSPOT
 	end
 	RightShoulder.C0 = RightShoulder.C0 * CF(0,-0.12,0)
 	CreateSound(138204323, RightArm, 2, 1.3, false)
 	CreateSound(1127492102, Torso, 2, 1, false)
-	RootPart.CFrame = CF(Mouse.Hit.p+VT(0,3.15,0)) * ANGLES(RAD(0), RAD(RootPart.Orientation.Y), RAD(0))
+	RootPart.CFrame = CF((targetPosition or Mouse.Hit.Position)+VT(0,3.15,0)) * ANGLES(RAD(0), RAD(RootPart.Orientation.Y), RAD(0))
 	wait(0.1)
 	ATTACK = false
 	Rooted = false
@@ -1211,13 +1226,6 @@ Mouse.Button1Up:Connect(function(NEWKEY)
 end)
 Mouse.KeyDown:Connect(function(NEWKEY)
 	KEYHOLD = true
-	if NEWKEY == "m" then
-		if SC == false then
-			SC = true
-		else
-			SC = false
-		end
-	end
 	if ATTACK == false then
 		for E = 1, #ATTACKS do
 			if ATTACKS[E][4] ~= nil then
