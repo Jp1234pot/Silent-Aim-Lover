@@ -186,7 +186,8 @@ local function hookNamecall(callback)
     local mt = getrawmetatable(game)
     if not mt then return function() end end
     local old = mt.__namecall
-    local wasReadonly = isreadonly and isreadonly(mt) or true
+    local wasReadonly = true
+    if isreadonly then wasReadonly = isreadonly(mt) end
     setreadonly(mt, false)
     mt.__namecall = newcclosure(function(self, ...)
         if not checkcaller() then
@@ -214,7 +215,8 @@ local function hookIndex(callback)
     local mt = getrawmetatable(game)
     if not mt then return function() end end
     local old = mt.__index
-    local wasReadonly = isreadonly and isreadonly(mt) or true
+    local wasReadonly = true
+    if isreadonly then wasReadonly = isreadonly(mt) end
     setreadonly(mt, false)
     mt.__index = newcclosure(function(self, key)
         if not checkcaller() then
