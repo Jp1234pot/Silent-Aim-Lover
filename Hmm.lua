@@ -945,6 +945,7 @@ do
         end
         Cheats.__loader.modules = {}
         Shared.emit("__unloadAll")
+        Shared.subs = {}
         if Window and Window.Destroy then pcall(Window.Destroy, Window) end
         Cheats.__loader.window = nil
         print("[Suite] All modules unloaded, window destroyed.")
