@@ -189,13 +189,16 @@ local function attachLinearVelocity(root, dir, mag, vertical)
         or "LinearVelocity"
     local lv = Instance.new("LinearVelocity")
     lv.Name = name
-    lv.Attachment0 = root:FindFirstChildWhichIsA("Attachment")
-    if not lv.Attachment0 then
-        local att = Instance.new("Attachment")
+    local att = root:FindFirstChildWhichIsA("Attachment")
+    local ownsAttachment = false
+    if not att then
+        att = Instance.new("Attachment")
         att.Name = "_A" .. tostring(rand(1000, 9999))
         att.Parent = root
-        lv.Attachment0 = att
+        ownsAttachment = true
     end
+    lv.Attachment0 = att
+    lv:SetAttribute("_CreatedAttachment", ownsAttachment)
     lv.Parent = root
     lv.MaxForce = 1e9
     lv.VectorVelocity = dir * mag + V3(0, mag * vertical, 0)
@@ -207,8 +210,11 @@ end
 local function detachLinearVelocity(lv)
     if not lv then return end
     local att = lv.Attachment0
+    local ownsAttachment = lv:GetAttribute("_CreatedAttachment") == true
     pcall(function() lv:Destroy() end)
-    if att and att.Parent then pcall(function() att:Destroy() end) end
+    if ownsAttachment and att and att.Parent then
+        pcall(function() att:Destroy() end)
+    end
 end
 
 --===========================================================================
