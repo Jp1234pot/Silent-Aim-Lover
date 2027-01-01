@@ -195,8 +195,10 @@ local function hookNamecall(callback)
     mt.__namecall = newcclosure(function(self, ...)
         if not checkcaller() then
             local m = getnamecallmethod()
-            local handled, r1, r2, r3, r4, r5 = callback(self, m, ...)
-            if handled then return r1, r2, r3, r4, r5 end
+            local result = table.pack(callback(self, m, old, ...))
+            if result[1] then
+                return table.unpack(result, 2, result.n)
+            end
         end
         return old(self, ...)
     end)
@@ -369,61 +371,47 @@ local SilentAim = loadCheat("SilentAim", function(ctx)
     end
 
     -- FireServer / InvokeServer
-    local function namecallHook(self, method, ...)
-        if CFG.Enabled and Shared.targetPart
-           and (method == "FireServer" or method == "InvokeServer")
-           and isWeaponName(self.Name) then
-            local args = table.pack(...)
-            local aimPos = jitter(Shared.targetPart)
-            for i = 1, args.n do
-                args[i] = rewriteArg(args[i], aimPos)
-            end
-            return true, table.unpack(args, 1, args.n)
+    local function namecallHook(self, method, original, ...)
+        if not CFG.Enabled or not Shared.targetPart then
+            return false
         end
+
+        local camera = getCamera()
+        if self == Workspace and method == "Raycast" then
+            local origin, direction, params = ...
+            if camera and typeof(origin) == "Vector3"
+                and typeof(direction) == "Vector3"
+                and (origin - camera.CFrame.Position).Magnitude < 5
+            then
+                local aimPos = jitter(Shared.targetPart)
+                return true, original(self, origin, aimPos - origin, params)
+            end
+        elseif camera and self == camera
+            and (method == "ViewportPointToRay" or method == "ScreenPointToRay")
+        then
+            local ray = original(self, ...)
+            if typeof(ray) == "Ray" then
+                local aimPos = jitter(Shared.targetPart)
+                return true, Ray.new(ray.Origin, aimPos - ray.Origin)
+            end
+        elseif (method == "FireServer" or method == "InvokeServer")
+            and self:IsA("RemoteEvent") or self:IsA("RemoteFunction")
+        then
+            if isWeaponName(self.Name) then
+                local args = table.pack(...)
+                local aimPos = jitter(Shared.targetPart)
+                for i = 1, args.n do
+                    args[i] = rewriteArg(args[i], aimPos)
+                end
+                return true, original(self, table.unpack(args, 1, args.n))
+            end
+        end
+
         return false
     end
 
     addUnhook(hookIndex(indexHook))
     addUnhook(hookNamecall(namecallHook))
-
-    -- Workspace raycast rewrite
-    local oldRay = Workspace.Raycast
-    if oldRay then
-        Workspace.Raycast = newcclosure(function(self, origin, dir, params)
-            if CFG.Enabled and Shared.targetPart then
-                local cam = getCamera()
-                if cam and (origin - cam.CFrame.Position).Magnitude < 5 then
-                    return oldRay(self, origin, jitter(Shared.targetPart) - origin, params)
-                end
-            end
-            return oldRay(self, origin, dir, params)
-        end)
-        addUnhook(function() Workspace.Raycast = oldRay end)
-    end
-
-    -- Camera ray rewrite
-    local cam = getCamera()
-    if cam then
-        local oV = cam.ViewportPointToRay
-        cam.ViewportPointToRay = newcclosure(function(self, x, y, d)
-            if CFG.Enabled and Shared.targetPart then
-                local origin = self.CFrame.Position
-                return Ray.new(origin, (jitter(Shared.targetPart) - origin).Unit)
-            end
-            return oV(self, x, y, d)
-        end)
-        addUnhook(function() cam.ViewportPointToRay = oV end)
-
-        local oS = cam.ScreenPointToRay
-        cam.ScreenPointToRay = newcclosure(function(self, x, y, d)
-            if CFG.Enabled and Shared.targetPart then
-                local origin = self.CFrame.Position
-                return Ray.new(origin, (jitter(Shared.targetPart) - origin).Unit)
-            end
-            return oS(self, x, y, d)
-        end)
-        addUnhook(function() cam.ScreenPointToRay = oS end)
-    end
 
     -- UI
     local tab = ctx.Window:AddTab("Silent Aim")
@@ -573,7 +561,7 @@ loadCheat("TrafficMonitor", function(ctx)
         return n
     end
 
-    unhook = hookNamecall(function(self, method, ...)
+    unhook = hookNamecall(function(self, method, original, ...)
         local ok, isPlayer = pcall(function() return self:IsA("RemoteEvent") or self:IsA("RemoteFunction") or self:IsA("UnreliableRemoteEvent") end)
         if ok and isPlayer and CFG.Enabled and not CFG.Paused then
             local args = table.pack(...)
