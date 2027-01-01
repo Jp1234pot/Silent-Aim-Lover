@@ -136,17 +136,23 @@ WeaponGui.Parent = PlayerGui
 -- ════════════════════════
 -- heartbeat
 -- ════════════════════════
+local LIFETIME_CONNS = {}
+local function trackLifetime(conn)
+    LIFETIME_CONNS[#LIFETIME_CONNS + 1] = conn
+    return conn
+end
+
 local heartbeat = IT("BindableEvent")
 heartbeat.Parent = script
 local tfAcc = 0
-RunService.Heartbeat:Connect(function(dt)
+trackLifetime(RunService.Heartbeat:Connect(function(dt)
     tfAcc = tfAcc + dt
     if tfAcc >= STATE.Frame then
         local n = FLOOR(tfAcc / STATE.Frame)
         for _ = 1, n do heartbeat:Fire() end
         tfAcc = tfAcc - STATE.Frame * n
     end
-end)
+end))
 local function Swait(n)
     if not n then heartbeat.Event:Wait(); return end
     for _ = 1, n do heartbeat.Event:Wait() end
@@ -1005,11 +1011,17 @@ local function bind(ch)
 end
 
 if Player.Character then bind(Player.Character) end
-Player.CharacterAdded:Connect(bind)
+trackLifetime(Player.CharacterAdded:Connect(bind))
 
-Player.AncestryChanged:Connect(function(_, p)
-    if not p then clearConns() end
-end)
+trackLifetime(Player.AncestryChanged:Connect(function(_, p)
+    if not p then
+        clearConns()
+        for i = #LIFETIME_CONNS, 1, -1 do
+            pcall(function() LIFETIME_CONNS[i]:Disconnect() end)
+            LIFETIME_CONNS[i] = nil
+        end
+    end
+end))
 
 --/========================================\--
 --||        S E R V E R   A D M I N       ||--
