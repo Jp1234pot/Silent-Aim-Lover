@@ -395,7 +395,7 @@ local SilentAim = loadCheat("SilentAim", function(ctx)
                 return true, Ray.new(ray.Origin, aimPos - ray.Origin)
             end
         elseif (method == "FireServer" or method == "InvokeServer")
-            and self:IsA("RemoteEvent") or self:IsA("RemoteFunction")
+            and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction"))
         then
             if isWeaponName(self.Name) then
                 local args = table.pack(...)
