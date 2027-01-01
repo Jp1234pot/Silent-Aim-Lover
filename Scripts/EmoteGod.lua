@@ -5,7 +5,13 @@ local RunService = game:GetService("RunService")
 local lp = Players.LocalPlayer
 
 local GOD = true            -- toggle
-local ALIGN_UP = 0          -- how high to hover above map 
+local ALIGN_UP = 0          -- how high to hover above map
+local connections = {}
+
+local function track(conn)
+    connections[#connections + 1] = conn
+    return conn
+end 
 
 -- ────────────────────────────────────────────────
 -- lock hp
@@ -17,17 +23,18 @@ local function lockHealth(char)
     hum.MaxHealth = 1e9
     hum.Health    = 1e9
 
-    hum.HealthChanged:Connect(function()
+    track(hum.HealthChanged:Connect(function()
         if GOD and hum.Health < 1e9 then
             hum.Health = 1e9
         end
-    end)
-    hum.Died:Connect(function()
-        if GOD and char.Parent then
+    end))
+    track(hum.Died:Connect(function()
+        local current = lp.Character
+        if GOD and char.Parent and current then
             -- force-respawn so you're never out
-            lp.Character:PivotTo(lp.Character:GetPivot() + Vector3.new(0, 50, 0))
+            current:PivotTo(current:GetPivot() + Vector3.new(0, 50, 0))
         end
-    end)
+    end))
 end
 
 -- ────────────────────────────────────────────────
@@ -72,7 +79,7 @@ local function pinCharacter(char)
     local lockPos = hrp.Position
 
     local conn
-    conn = RunService.RenderStepped:Connect(function()
+    conn = track(RunService.RenderStepped:Connect(function()
         if not GOD or not hrp.Parent then
             conn:Disconnect()
             return
@@ -82,7 +89,7 @@ local function pinCharacter(char)
         else
             hrp.CFrame = CFrame.new(lockPos)
         end
-    end)
+    end))
 end
 
 -- ────────────────────────────────────────────────
@@ -95,10 +102,20 @@ local function apply(char)
 end
 
 if lp.Character then apply(lp.Character) end
-lp.CharacterAdded:Connect(apply)
+track(lp.CharacterAdded:Connect(apply))
 
 -- optional hotkey toggle
 _G.NDS_GOD_TOGGLE = function()
     GOD = not GOD
     print("[GodMode]", GOD and "ON" or "OFF")
+end
+
+_G.NDS_GOD_UNLOAD = function()
+    GOD = false
+    for i = #connections, 1, -1 do
+        pcall(function() connections[i]:Disconnect() end)
+        connections[i] = nil
+    end
+    if _G.NDS_GOD_TOGGLE then _G.NDS_GOD_TOGGLE = nil end
+    _G.NDS_GOD_UNLOAD = nil
 end
