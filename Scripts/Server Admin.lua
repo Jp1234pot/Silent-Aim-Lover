@@ -1,75 +1,45 @@
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local StarterGui = game:GetService("StarterGui")
-local UserInputService = game:GetService("UserInputService")
-local Debris = game:GetService("Debris")
-local Workspace = game:GetService("Workspace")
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-local Cam = Workspace.CurrentCamera
-local Backpack = Player:WaitForChild("Backpack")
-local Character = Player.Character or Player.CharacterAdded:Wait()
-local Humanoid = Character:WaitForChild("Humanoid")
-local RootPart = Character:WaitForChild("HumanoidRootPart")
-local IsR15 = Humanoid.RigType == Enum.HumanoidRigType.R15
-local Torso = IsR15 and Character:WaitForChild("UpperTorso") or Character:WaitForChild("Torso")
-local Head = Character:WaitForChild("Head")
-local RightArm = Character:WaitForChild(IsR15 and "RightUpperArm" or "Right Arm")
-local LeftArm = Character:WaitForChild(IsR15 and "LeftUpperArm" or "Left Arm")
-local RightLeg = Character:WaitForChild(IsR15 and "RightUpperLeg" or "Right Leg")
-local LeftLeg = Character:WaitForChild(IsR15 and "LeftUpperLeg" or "Left Leg")
-local RootJoint = IsR15 and Character:WaitForChild("LowerTorso"):WaitForChild("Root") or RootPart:WaitForChild("RootJoint")
-local Neck = Torso:WaitForChild("Neck")
-local RightShoulder = Torso:WaitForChild(IsR15 and "RightShoulder" or "Right Shoulder")
-local LeftShoulder = Torso:WaitForChild(IsR15 and "LeftShoulder" or "Left Shoulder")
-local RightHip = (IsR15 and Character:WaitForChild("LowerTorso") or Torso):WaitForChild(IsR15 and "RightHip" or "Right Hip")
-local LeftHip = (IsR15 and Character:WaitForChild("LowerTorso") or Torso):WaitForChild(IsR15 and "LeftHip" or "Left Hip")
-local Mouse = Player:GetMouse()
+-- gObl00x Notification
+game:GetService("StarterGui"):SetCore("SendNotification", { 
+	Title = "gOb scripts";
+	Text = "This Convert Is by gOb..";
+	Icon = "rbxthumb://type=Asset&id=126389658690593&w=150&h=150"})
+Duration = 15;
+----------------------------------------------------------------
+-- This edit/convert is by gObl00x ( random_hacke6 *RobloxUser* )--------------------
+-- Credits to whoever the hell made the original Script ---------
 
-pcall(function()
-    StarterGui:SetCore("SendNotification", {
-        Title = "gObl00x Server Admin",
-        Text = "Rebuilt client script loaded.",
-        Duration = 8,
-    })
-end)
-
-local MOBILE_ACTION_PENDING = nil
-local running = true
-local connections = {}
-local function trackedSignal(signal)
-    return {
-        Connect = function(_, callback)
-            local connection = signal:Connect(callback)
-            connections[#connections + 1] = connection
-            return connection
-        end,
-        connect = function(_, callback)
-            local connection = signal:Connect(callback)
-            connections[#connections + 1] = connection
-            return connection
-        end,
-    }
-end
-local SONG_URL = "https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Server%20Admin%20Soundtrack.mp3"
-local SONG_FILE = "Server Admin Soundtrack.mp3"
-local SONG_ASSET
-if type(isfile) == "function" and type(getcustomasset) == "function" then
-    pcall(function()
-        if isfile(SONG_FILE) then SONG_ASSET = getcustomasset(SONG_FILE) end
-    end)
-end
-if not SONG_ASSET and type(writefile) == "function" and type(getcustomasset) == "function" then
-    pcall(function()
-        local data = game:HttpGet(SONG_URL)
-        writefile(SONG_FILE, data)
-        SONG_ASSET = getcustomasset(SONG_FILE)
-    end)
-end
+-- Script Source
+script=game:GetObjects("rbxassetid://4665394711")[1].Convert
+-- Soundtrack
+if not isfile("Server Admin Soundtrack.mp3") then 
+	writefile("Server Admin Soundtrack.mp3",game:HttpGet("https://github.com/gObl00x/Soundtracks/raw/refs/heads/main/Server%20Admin%20Soundtrack.mp3"))
+ end
 
 --//====================================================\\--
---||  CREATED BY SHACKLUSTER; CONVERTER BY gObl00x; REBUILD --
+--||  CREATED BY SHACKLUSTER; CONVERTER BY gOb (I don't take credits) --
 --\\====================================================//--
+
+Player = game.Players.LocalPlayer
+PlayerGui = Player.PlayerGui
+Cam = workspace.CurrentCamera
+Backpack = Player.Backpack
+Character = Player.Character
+Humanoid = Character.Humanoid
+RootPart = Character["HumanoidRootPart"]
+Torso = Character["Torso"]
+Head = Character["Head"]
+RightArm = Character["Right Arm"]
+LeftArm = Character["Left Arm"]
+RightLeg = Character["Right Leg"]
+LeftLeg = Character["Left Leg"]
+RootJoint = RootPart["RootJoint"]
+Neck = Torso["Neck"]
+RightShoulder = Torso["Right Shoulder"]
+LeftShoulder = Torso["Left Shoulder"]
+RightHip = Torso["Right Hip"]
+LeftHip = Torso["Left Hip"]
+UserInputService = game:GetService("UserInputService")
+Mouse = Player:GetMouse()
 
 IT = Instance.new
 CF = CFrame.new
@@ -90,11 +60,11 @@ FLOOR = math.floor
 
 -- Soundtrack
 local sound = Instance.new("Sound")
-sound.SoundId = SONG_ASSET or "rbxassetid://0"
+sound.SoundId = getcustomasset("Server Admin Soundtrack.mp3")
 sound.Volume = 2
 sound.Looped = true
 sound.Parent = RootPart
-  trackedSignal(UserInputService.InputBegan):Connect(function(input)
+  UserInputService.InputBegan:Connect(function(input)
  if input.KeyCode == Enum.KeyCode.Space then
   wait(1.5)
    sound:Play()
@@ -112,46 +82,6 @@ local ROOTC0 = CF(0, 0, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local NECKC0 = CF(0, 1, 0) * ANGLES(RAD(-90), RAD(0), RAD(180))
 local RIGHTSHOULDERC0 = CF(-0.5, 0, 0) * ANGLES(RAD(0), RAD(90), RAD(0))
 local LEFTSHOULDERC0 = CF(0.5, 0, 0) * ANGLES(RAD(0), RAD(-90), RAD(0))
-
-if IsR15 then
-    local r6NeckC1 = CF(0,-0.5,0) * ANGLES(RAD(-90),0,RAD(180))
-    local r6RightHipC0 = CF(1,-1,0) * ANGLES(0,RAD(90),0)
-    local r6LeftHipC0 = CF(-1,-1,0) * ANGLES(0,RAD(-90),0)
-    local r6RightHipC1 = CF(0.5,1,0) * ANGLES(0,RAD(90),0)
-    local r6LeftHipC1 = CF(-0.5,1,0) * ANGLES(0,RAD(-90),0)
-
-    local function WrapJoint(joint, baseC0, baseC1, axis)
-        local nativeC0, nativeC1 = joint.C0, joint.C1
-        local correction = axis or CF()
-        local inverseCorrection = correction:Inverse()
-        local inverseBaseC0, inverseBaseC1 = baseC0:Inverse(), baseC1:Inverse()
-        local inverseNativeC0, inverseNativeC1 = nativeC0:Inverse(), nativeC1:Inverse()
-        return setmetatable({}, {
-            __index = function(_, key)
-                if key == "C0" then return baseC0 * inverseCorrection * inverseNativeC0 * joint.C0 end
-                if key == "C1" then return baseC1 * inverseNativeC1 * joint.C1 end
-                return joint[key]
-            end,
-            __newindex = function(_, key, value)
-                if key == "C0" then
-                    joint.C0 = nativeC0 * correction * (inverseBaseC0 * value)
-                elseif key == "C1" then
-                    joint.C1 = nativeC1 * (inverseBaseC1 * value)
-                else
-                    joint[key] = value
-                end
-            end,
-        })
-    end
-
-    RootJoint = WrapJoint(RootJoint, ROOTC0, ROOTC0)
-    Neck = WrapJoint(Neck, NECKC0, r6NeckC1)
-    RightShoulder = WrapJoint(RightShoulder, RIGHTSHOULDERC0, CF(), ANGLES(0,RAD(-90),0))
-    LeftShoulder = WrapJoint(LeftShoulder, LEFTSHOULDERC0, CF(), ANGLES(0,RAD(90),0))
-    RightHip = WrapJoint(RightHip, r6RightHipC0, r6RightHipC1, ANGLES(0,RAD(90),0))
-    LeftHip = WrapJoint(LeftHip, r6LeftHipC0, r6LeftHipC1, ANGLES(0,RAD(-90),0))
-end
-
 local DAMAGEMULTIPLIER = 1
 local ANIM = "Idle"
 local ATTACK = false
@@ -173,8 +103,8 @@ local WEAPONGUI = IT("ScreenGui", PlayerGui)
 WEAPONGUI.Name = "Weapon GUI"
 local Effects = IT("Folder", Character)
 Effects.Name = "Effects"
-local ANIMATOR = Humanoid:WaitForChild("Animator")
-local ANIMATE = Character:WaitForChild("Animate")
+local ANIMATOR = Humanoid.Animator
+local ANIMATE = Character.Animate
 local UNANCHOR = true
 local SC = false
 
@@ -186,18 +116,19 @@ local SC = false
 --|| SAZERENOS' ARTIFICIAL HEARTBEAT
 --\\=================================//
 
-local ArtificialHB = Instance.new("BindableEvent")
+ArtificialHB = Instance.new("BindableEvent", script)
 ArtificialHB.Name = "ArtificialHB"
-ArtificialHB.Parent = PlayerGui
+
+script:WaitForChild("ArtificialHB")
 
 frame = Frame_Speed
 tf = 0
 allowframeloss = false
 tossremainder = false
 lastframe = tick()
-ArtificialHB:Fire()
+script.ArtificialHB:Fire()
 
-trackedSignal(RunService.Heartbeat):connect(function(s, p)
+game:GetService("RunService").Heartbeat:connect(function(s, p)
 	tf = tf + s
 	if tf >= frame then
 		if allowframeloss then
@@ -225,7 +156,7 @@ end)
 --\\=================================//
 
 function Raycast(POSITION, DIRECTION, RANGE, IGNOREDECENDANTS)
-	return workspace:FindPartOnRay(Ray.new(POSITION, DIRECTION.Unit * RANGE), IGNOREDECENDANTS)
+	return workspace:FindPartOnRay(Ray.new(POSITION, DIRECTION.unit * RANGE), IGNOREDECENDANTS)
 end
 
 function PositiveAngle(NUMBER)
@@ -255,8 +186,7 @@ end
 function CreateMesh(MESH, PARENT, MESHTYPE, MESHID, TEXTUREID, SCALE, OFFSET)
 	local NEWMESH = IT(MESH)
 	if MESH == "SpecialMesh" then
-        local meshType = type(MESHTYPE) == "string" and Enum.MeshType[MESHTYPE] or MESHTYPE
-		NEWMESH.MeshType = meshType or Enum.MeshType.Sphere
+		NEWMESH.MeshType = MESHTYPE
 		if MESHID ~= "nil" and MESHID ~= "" then
 			NEWMESH.MeshId = "http://www.roblox.com/asset/?id="..MESHID
 		end
@@ -272,6 +202,7 @@ end
 
 function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRICKCOLOR, NAME, SIZE, ANCHOR)
 	local NEWPART = IT("Part")
+	NEWPART.formFactor = FORMFACTOR
 	NEWPART.Reflectance = REFLECTANCE
 	NEWPART.Transparency = TRANSPARENCY
 	NEWPART.CanCollide = false
@@ -284,8 +215,7 @@ function CreatePart(FORMFACTOR, PARENT, MATERIAL, REFLECTANCE, TRANSPARENCY, BRI
 	NEWPART.Name = NAME
 	NEWPART.Size = SIZE
 	NEWPART.Position = Torso.Position
-    local resolvedMaterial = type(MATERIAL) == "string" and Enum.Material[MATERIAL] or MATERIAL
-    NEWPART.Material = resolvedMaterial or Enum.Material.Plastic
+	NEWPART.Material = MATERIAL
 	NEWPART:BreakJoints()
 	NEWPART.Parent = PARENT
 	return NEWPART
@@ -374,8 +304,8 @@ end
 function Clerp(a, b, t)
 	local qa = {QuaternionFromCFrame(a)}
 	local qb = {QuaternionFromCFrame(b)}
-	local ax, ay, az = a.X, a.Y, a.Z
-	local bx, by, bz = b.X, b.Y, b.Z
+	local ax, ay, az = a.x, a.y, a.z
+	local bx, by, bz = b.x, b.y, b.z
 	local _t = 1 - t
 	return QuaternionToCFrame(_t * ax + t * bx, _t * ay + t * by, _t * az + t * bz, QuaternionSlerp(qa, qb, t))
 end
@@ -402,7 +332,7 @@ function CreateLabel(PARENT, TEXT, TEXTCOLOR, TEXTFONTSIZE, TEXTFONT, TRANSPAREN
 	label.TextStrokeTransparency = STROKETRANSPARENCY
 	label.TextTransparency = TRANSPARENCY
 	label.FontSize = TEXTFONTSIZE
-	label.Font = Enum.Font[TEXTFONT] or Enum.Font.Legacy
+	label.Font = TEXTFONT
 	label.BorderSizePixel = BORDERSIZEPIXEL
 	label.TextScaled = false
 	label.Text = TEXT
@@ -447,7 +377,7 @@ end
 
 function CFrameFromTopBack(at, top, back)
 	local right = top:Cross(back)
-	return CF(at.X, at.Y, at.Z, right.X, top.X, back.X, right.Y, top.Y, back.Y, right.Z, top.Z, back.Z)
+	return CF(at.x, at.y, at.z, right.x, top.x, back.x, right.y, top.y, back.y, right.z, top.z, back.z)
 end
 
 --WACKYEFFECT({EffectType = "", Size = VT(1,1,1), Size2 = VT(0,0,0), Transparency = 0, Transparency2 = 1, CFrame = CF(), MoveToPos = nil, RotationX = 0, RotationY = 0, RotationZ = 0, Material = "Neon", Color = C3(1,1,1), SoundID = nil, SoundPitch = nil, SoundVolume = nil, UseBoomerangMath = false, Boomerang = 0, SizeBoomerang = 0})
@@ -586,17 +516,17 @@ function MakeForm(PART,TYPE)
 		local MSH = IT("CylinderMesh",PART)
 	elseif TYPE == "Ball" then
 		local MSH = IT("SpecialMesh",PART)
-		MSH.MeshType = Enum.MeshType.Sphere
+		MSH.MeshType = "Sphere"
 	elseif TYPE == "Wedge" then
 		local MSH = IT("SpecialMesh",PART)
-		MSH.MeshType = Enum.MeshType.Wedge
+		MSH.MeshType = "Wedge"
 	end
 end
 
 Debris = game:GetService("Debris")
 
 function CastProperRay(StartPos, EndPos, Distance, Ignore)
-	local DIRECTION = CF(StartPos,EndPos).LookVector
+	local DIRECTION = CF(StartPos,EndPos).lookVector
 	local Ignore = ((type(Ignore) == "table" and Ignore) or {Ignore})
 	return game:GetService("Workspace"):FindPartOnRayWithIgnoreList(Ray.new(StartPos, DIRECTION * Distance), Ignore)
 end
@@ -633,7 +563,7 @@ function Debree(Table)
 				local BOULDER = CreatePart(3, workspace, Texture, 0, 0, BRICKC("Pearl"), "Debree", ScaleVector, false)
 				BOULDER.CanCollide = true
 				BOULDER.CFrame = LOCATION*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))
-				BOULDER.Velocity = CF(BOULDER.Position-VT(0,4,0),BOULDER.CFrame*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))*CF(0,5,0).p).LookVector*MRANDOM(Fling-(Fling/1.5),Fling+(Fling/1.5))
+				BOULDER.Velocity = CF(BOULDER.Position-VT(0,4,0),BOULDER.CFrame*ANGLES(RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)),RAD(MRANDOM(0,360)))*CF(0,5,0).p).lookVector*MRANDOM(Fling-(Fling/1.5),Fling+(Fling/1.5))
 				BOULDER.Color = Coloration
 				table.insert(Boulders,BOULDER)
 			end
@@ -669,7 +599,7 @@ local BASECOLOR = C3(0,0,0)
 local BMUSIC = IT("Sound",RootPart)
 local VOLUME = 1
 local PITCH = 1
-local SONGID = SONG_ASSET or "rbxassetid://0"
+local SONGID = getcustomasset("Server Admin Soundtrack.mp3")
 local PLAYING = false
 local INTRO = false
 local SCREENS = {}
@@ -713,8 +643,8 @@ function ApplyAoE(POSITION,RANGE,MINDMG,MAXDMG,FLING,INSTAKILL)
 							for _, c in pairs(CHILD:GetChildren()) do
 								if c:IsA("BasePart") then
 									local bv = Instance.new("BodyVelocity") 
-									bv.MaxForce = Vector3.new(1e9, 1e9, 1e9)
-									bv.Velocity = CF(POSITION,TORSO.Position).LookVector*FLING
+									bv.maxForce = Vector3.new(1e9, 1e9, 1e9)
+									bv.velocity = CF(POSITION,TORSO.Position).lookVector*FLING
 									bv.Parent = c
 									Debris:AddItem(bv,0.05)
 								end
@@ -735,16 +665,11 @@ local GLASSESWLD = nil
 function IntroThing()
 	ATTACK = true
 	Rooted = true
-	RootJoint.C0 = ROOTC0
-	local INTRO_FINISHED = false
-    local TOUCH_INTRO_CONN
-    local function finishIntro()
-        if INTRO_FINISHED then return end
-		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
+	RootJoint.C0 = CF(0,250,0)
+	CONNECT = Mouse.KeyDown:connect(function(NEWKEY)
+		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
 		if HITFLOOR then
-            INTRO_FINISHED = true
-            if CONNECT then CONNECT:Disconnect() end
-            if TOUCH_INTRO_CONN then TOUCH_INTRO_CONN:Disconnect() end
+			CONNECT:Disconnect()
 			local SOUND = CreateSound(606241996, Effects, 5, 1)
 			coroutine.resume(coroutine.create(function()
 				repeat Swait() SOUND.Parent = Effects until SOUND.Playing == false
@@ -849,7 +774,7 @@ function IntroThing()
 				for i = 1, 5 do
 					local SCREENFRAME = CreateFrame(GUI, 1, 2, UD2(0, 0, ((1/5)*i)-1/5, 0), UD2(1, 0, 1/5, 0), C3(0,0,0), C3(0,0,0), "TESTING.exe")
 					local TEXT = CreateLabel(SCREENFRAME, "[BOOTING UP...]", C3(1,1,1), Enum.FontSize.Size48, "Code", 0.5, 1, 1, "RunningTests")
-					TEXT.TextXAlignment = Enum.TextXAlignment.Left
+					TEXT.TextXAlignment = "Left"
 					TEXT.TextWrapped = true
 					table.insert(GUISTEXT,TEXT)
 				end
@@ -876,14 +801,8 @@ function IntroThing()
 			GLASSESWLD = HELDWELD
 			ATTACK = false
 			Rooted = false
-        end
-    end
-    CONNECT = trackedSignal(Mouse.KeyDown):Connect(finishIntro)
-    if UserInputService.TouchEnabled then
-        TOUCH_INTRO_CONN = trackedSignal(UserInputService.TouchTapInWorld):Connect(function(_, processedByUI)
-            if not processedByUI then finishIntro() end
-        end)
-    end
+		end
+	end)
 end
 function Screening(Text,FinishesMoveEnd,WaitTillFinished)
 	local SCREEN = CreatePart(3, Effects, "Neon", 0, 1, BRICKC("Cyan"), "SCREEN", VT(2.5,0.8,0)*1.5, false)
@@ -921,13 +840,13 @@ function Screening(Text,FinishesMoveEnd,WaitTillFinished)
 			until ATTACK == false
 		end
 		coroutine.resume(coroutine.create(function()
-			SCREENWELD:Destroy()
+			SCREENWELD:Remove()
 			SCREEN.Anchored = true
 			for i = 1, 5 do
 				Swait()
 				SCREEN.Transparency = SCREEN.Transparency + 0.1/5
 			end
-			SCREEN:Destroy()
+			SCREEN:Remove()
 		end))
 		if FinishesMoveEnd == true then
 			ATTACK = false
@@ -943,45 +862,31 @@ local Fling = function()
 	wait(0.25)
 	RightShoulder.C0 = RightShoulder.C0 * CF(0,-0.12,0)
 	CreateSound(138204323, RightArm, 2, 1.3, false)
-	local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
+	local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
 	if HITFLOOR then
 		Debree({Delay = 4,Variant = "Ring",Location = HITPOS,Color = HITFLOOR.Color,Size = 4,Distance = 75,Material = HITFLOOR.Material,Scatter = 1,Amount = MRANDOM(75,85),DebreeCount = 8})
 	end
 	ApplyAoE(RootPart.Position-VT(0,4,0),75,5,12,550,false)
 	WACKYEFFECT({Time = 35, EffectType = "Sphere", Size = VT(0,0,0), Size2 = VT(150,150,150), Transparency = 0.75, Transparency2 = 1, CFrame = CF(RootPart.Position), MoveToPos = nil, RotationX = 0, RotationY = 0, RotationZ = 0, Material = "Neon", Color = C3(1,1,1), SoundID = 610359590, SoundPitch = 1, SoundVolume = 6, UseBoomerangMath = true, Boomerang = 0, SizeBoomerang = 5})
 end
-local TpTo = function(targetPosition)
-    if UserInputService.TouchEnabled and not targetPosition then
-        MOBILE_ACTION_PENDING = "TpTo"
-        pcall(function() StarterGui:SetCore("SendNotification", {Title="Server Admin",Text="Tap a surface to teleport.",Duration=5}) end)
-        return
-    end
-    MOBILE_ACTION_PENDING = nil
+local TpTo = function()
 	ATTACK = true
 	Rooted = true
 	local SCR, TEXT = Screening("",false,true)
 	for i = 1, 35 do
 		Swait()
-		local point = targetPosition or Mouse.Hit.Position
-        local TPSPOT = "TPTO: ["..math.ceil(point.X).."."..math.ceil(point.Y+3.15).."."..math.ceil(point.Z).."]"
+		local TPSPOT = "TPTO: ["..math.ceil(Mouse.Hit.p.X).."."..math.ceil(Mouse.Hit.p.Y+3.15).."."..math.ceil(Mouse.Hit.p.Z).."]"
 		TEXT.Text = TPSPOT
 	end
 	RightShoulder.C0 = RightShoulder.C0 * CF(0,-0.12,0)
 	CreateSound(138204323, RightArm, 2, 1.3, false)
 	CreateSound(1127492102, Torso, 2, 1, false)
-	RootPart.CFrame = CF((targetPosition or Mouse.Hit.Position)+VT(0,3.15,0)) * ANGLES(RAD(0), RAD(RootPart.Orientation.Y), RAD(0))
+	RootPart.CFrame = CF(Mouse.Hit.p+VT(0,3.15,0)) * ANGLES(RAD(0), RAD(RootPart.Orientation.Y), RAD(0))
 	wait(0.1)
 	ATTACK = false
 	Rooted = false
 end
-local Hurl = function(targetPosition)
-    if UserInputService.TouchEnabled and not targetPosition then
-        MOBILE_ACTION_PENDING = "Hurl"
-        pcall(function() StarterGui:SetCore("SendNotification", {Title="Server Admin",Text="Tap a location to aim Hurl.",Duration=5}) end)
-        return
-    end
-    MOBILE_ACTION_PENDING = nil
-    local aimPosition = targetPosition or Mouse.Hit.Position
+local Hurl = function()
 	ATTACK = true
 	Rooted = false
 	local SCREEN = CreatePart(3, Effects, "Neon", 0, 1, BRICKC("Cyan"), "SCREEN", VT(2.5,0.8,0)*1.5, false)
@@ -998,7 +903,7 @@ local Hurl = function(targetPosition)
 	end))
 	for i = 1, 12 do
 		local SPOT = CF(RootPart.Position) * ANGLES(RAD(0), RAD(MRANDOM(0,360)), RAD(0)) * CF(0,0,MRANDOM(4,15))
-		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
+		local HITFLOOR,HITPOS = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
 		if HITFLOOR then
 			coroutine.resume(coroutine.create(function()
 				local BOULDER = CreatePart(3, Effects, HITFLOOR.Material, 0, 0, BRICKC("Cyan"), "Debree", VT(1,1,1)*(MRANDOM(5,25)/10), true)
@@ -1028,13 +933,13 @@ local Hurl = function(targetPosition)
 		GYRO.D = 2
 		GYRO.P = 20000
 		GYRO.MaxTorque = VT(0,4000000,0)
-		GYRO.CFrame = CF(RootPart.Position,aimPosition)
+		GYRO.CFrame = CF(RootPart.Position,Mouse.Hit.p)
 		coroutine.resume(coroutine.create(function()
 			repeat
 				Swait()
-				GYRO.CFrame = CF(RootPart.Position,aimPosition)
+				GYRO.CFrame = CF(RootPart.Position,Mouse.Hit.p)
 			until ATTACK == false
-			GYRO:Destroy()
+			GYRO:Remove()
 		end))
 		local THROWING = true
 		coroutine.resume(coroutine.create(function()
@@ -1052,14 +957,14 @@ local Hurl = function(targetPosition)
 			wait(0.05)
 			local ROCK = ROCKS[E]
 			coroutine.resume(coroutine.create(function()
-				ROCK.CFrame = CF(ROCK.Position,aimPosition)
+				ROCK.CFrame = CF(ROCK.Position,Mouse.Hit.p)
 				CreateSound(147722227, ROCK, 2, 1.3, false)
 				local KILL = false
 				for i = 1, 70 do
 					Swait()
 					for i = 1, 4 do
 						ROCK.CFrame = ROCK.CFrame * CF(0,0,-ROCK.Size.Z/2)
-						local HIT,POS,NORMAL = Raycast(ROCK.Position,ROCK.CFrame.LookVector,ROCK.Size.Z/1.5,Character)
+						local HIT,POS,NORMAL = Raycast(ROCK.Position,ROCK.CFrame.lookVector,ROCK.Size.Z/1.5,Character)
 						if HIT then
 							KILL = true
 							CreateSound(174580476, ROCK, 2, 1.6, false)
@@ -1087,32 +992,25 @@ local Hurl = function(targetPosition)
 		THROWING = false
 	end
 	coroutine.resume(coroutine.create(function()
-		SCREENWELD:Destroy()
+		SCREENWELD:Remove()
 		SCREEN.Anchored = true
 		for i = 1, 5 do
 			Swait()
 			SCREEN.Transparency = SCREEN.Transparency + 0.1/5
 		end
-		SCREEN:Destroy()
+		SCREEN:Remove()
 	end))
 	ATTACK = false
 	Rooted = false
 end
-local Kill = function(targetPart)
-    if UserInputService.TouchEnabled and not targetPart then
-        MOBILE_ACTION_PENDING = "Kill"
-        pcall(function() StarterGui:SetCore("SendNotification", {Title="Server Admin",Text="Tap a character to target Kill.",Duration=5}) end)
-        return
-    end
-    MOBILE_ACTION_PENDING = nil
-	local TARGET = targetPart or Mouse.Target
-    if TARGET ~= nil then
-        local TARGETMODEL = TARGET:FindFirstAncestorOfClass("Model")
-        if TARGETMODEL and TARGETMODEL:FindFirstChildOfClass("Humanoid") then
-            local HUM = TARGETMODEL:FindFirstChildOfClass("Humanoid")
-			local ROOT = TARGETMODEL:FindFirstChild("HumanoidRootPart") or TARGETMODEL:FindFirstChild("Torso")
+local Kill = function()
+	local TARGET = Mouse.Target
+	if TARGET ~= nil then
+		if TARGET.Parent:FindFirstChildOfClass("Humanoid") then
+			local HUM = TARGET.Parent:FindFirstChildOfClass("Humanoid")
+			local ROOT = HUM.Parent:FindFirstChild("HumanoidRootPart") or HUM.Parent:FindFirstChild("Torso")
 			if ROOT and HUM.Health > 0 then
-				local FOE = TARGETMODEL
+				local FOE = ROOT.Parent
 				ATTACK = true
 				Rooted = false
 				Screening(";Kill",true,false)
@@ -1234,19 +1132,15 @@ local PROJECTILE = 2097544084
 local AOE = 2097544884
 local ULTIMATE = 2097545381
 
-local ATTACKS = {{"Switch ScreenBehaviour","m",nil,function() SC = not SC end},{";Fling","z",AOE,Fling},{";TpTo","x",BODY,TpTo},{";Hurl","c",PROJECTILE,Hurl},{";Kill","v",MOUSE,Kill}}
+local ATTACKS = {{"Switch ScreenBehaviour","m"},{";Fling","z",AOE,Fling},{";TpTo","x",BODY,TpTo},{";Hurl","c",PROJECTILE,Hurl},{";Kill","v",MOUSE,Kill}}
 local GUIS = {}
-local TOUCH = UserInputService.TouchEnabled
 
 for i = 1, #ATTACKS do
-    local SKILLFRAME = CreateFrame(WEAPONGUI, 0.8, 2,
-        UD2(1-(TOUCH and 0.46 or 0.3*(SIZE/5)), 0, 1-((TOUCH and 0.105 or 0.08*(SIZE/5))*i), 0),
-        UD2(TOUCH and 0.43 or 0.3*(SIZE/5), 0, TOUCH and 0.085 or 0.06*(SIZE/4), 0),
-        C3(0,0,0), COLOR, "Skill Frame")
+	local SKILLFRAME = CreateFrame(WEAPONGUI, 0.8, 2, UD2(1-(0.3*(SIZE/5)), 0, 1-((0.08*(SIZE/5))*i), 0), UD2(0.3*(SIZE/5), 0, 0.06*(SIZE/4), 0), C3(0,0,0), COLOR, "Skill Frame")
 	local SKILLTEXT = CreateLabel(SKILLFRAME, "["..ATTACKS[i][1].."]", COLOR, SIZE, SKILLFONT, 0, 2, 0, "Skill text")
-	SKILLTEXT.TextXAlignment = Enum.TextXAlignment.Right
+	SKILLTEXT.TextXAlignment = "Right"
 	local BUTTONDISPLAY = CreateLabel(SKILLFRAME, "["..string.upper(ATTACKS[i][2]).."]", COLOR, SIZE-1, SKILLFONT, 0, 2, 0, "Skill text")
-	BUTTONDISPLAY.TextXAlignment = Enum.TextXAlignment.Left
+	BUTTONDISPLAY.TextXAlignment = "Left"
 	if ATTACKS[i][3] then
 		local IMAGETODISPLAY = IT("ImageLabel",SKILLFRAME)
 		IMAGETODISPLAY.Image = "rbxassetid://"..ATTACKS[i][3]
@@ -1255,28 +1149,24 @@ for i = 1, #ATTACKS do
 		IMAGETODISPLAY.BackgroundTransparency = 1
 		IMAGETODISPLAY.ZIndex = 0
 	end
-    local ACTIONBUTTON = IT("TextButton")
-    ACTIONBUTTON.Name = "TouchAction"
-    ACTIONBUTTON.Size = UD2(1,0,1,0)
-    ACTIONBUTTON.BackgroundTransparency = 1
-    ACTIONBUTTON.Text = ""
-    ACTIONBUTTON.AutoButtonColor = false
-    ACTIONBUTTON.Parent = SKILLFRAME
-    trackedSignal(ACTIONBUTTON.Activated):Connect(function()
-        if ATTACK then return end
-        if ATTACKS[i][4] then ATTACKS[i][4]() end
-    end)
-    table.insert(GUIS,SKILLTEXT)
+	table.insert(GUIS,SKILLTEXT)
 end
 
-trackedSignal(Mouse.Button1Down):Connect(function(NEWKEY)
+Mouse.Button1Down:connect(function(NEWKEY)
 	
 end)
-trackedSignal(Mouse.Button1Up):Connect(function(NEWKEY)
+Mouse.Button1Up:connect(function(NEWKEY)
 	
 end)
-trackedSignal(Mouse.KeyDown):Connect(function(NEWKEY)
+Mouse.KeyDown:connect(function(NEWKEY)
 	KEYHOLD = true
+	if NEWKEY == "m" then
+		if SC == false then
+			SC = true
+		else
+			SC = false
+		end
+	end
 	if ATTACK == false then
 		for E = 1, #ATTACKS do
 			if ATTACKS[E][4] ~= nil then
@@ -1287,7 +1177,7 @@ trackedSignal(Mouse.KeyDown):Connect(function(NEWKEY)
 		end
 	end
 end)
-trackedSignal(Mouse.KeyUp):Connect(function(NEWKEY)
+Mouse.KeyUp:connect(function(NEWKEY)
 	KEYHOLD = false
 end)
 
@@ -1311,7 +1201,7 @@ end
 --||	WRAP THE WHOLE SCRIPT UP
 --\\=================================//
 
-trackedSignal(Humanoid.Changed):Connect(function(Jump)
+Humanoid.Changed:connect(function(Jump)
 	if Jump == "Jump" and (Disable_Jump == true) then
 		Humanoid.Jump = false
 	end
@@ -1319,43 +1209,17 @@ end)
 
 local MOVINGSCREENS = false
 local TIMESTAMP = 0
-_G.NDS_SERVER_ADMIN_UNLOAD = function()
-    running = false
-end
-
-if TOUCH then
-    trackedSignal(UserInputService.TouchTapInWorld):Connect(function(positions, processedByUI)
-        if processedByUI or not MOBILE_ACTION_PENDING then return end
-        local camera = Workspace.CurrentCamera
-        local position = typeof(positions) == "Vector2" and positions or positions and positions[1]
-        if not camera or not position then return end
-        local ray = camera:ViewportPointToRay(position.X, position.Y)
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = {Character}
-        local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
-        if not result then return end
-        local action = MOBILE_ACTION_PENDING
-        MOBILE_ACTION_PENDING = nil
-        if action == "TpTo" then
-            TpTo(result.Position)
-        elseif action == "Hurl" then
-            Hurl(result.Position)
-        elseif action == "Kill" then
-            Kill(result.Instance)
-        end
-    end)
-end
-while running do
+while true do
 	Swait()
+	script.Parent = WEAPONGUI
 	ANIMATE.Parent = nil
 	for _,v in next, Humanoid:GetPlayingAnimationTracks() do
 	    v:Stop();
 	end
 	SINE = SINE + CHANGE
-	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).Magnitude
-	local TORSOVERTICALVELOCITY = RootPart.Velocity.Y
-	local HITFLOOR = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).LookVector, 4, Character)
+	local TORSOVELOCITY = (RootPart.Velocity * VT(1, 0, 1)).magnitude
+	local TORSOVERTICALVELOCITY = RootPart.Velocity.y
+	local HITFLOOR = Raycast(RootPart.Position, (CF(RootPart.Position, RootPart.Position + VT(0, -1, 0))).lookVector, 4, Character)
 	local WALKSPEEDVALUE = 8 / (Humanoid.WalkSpeed / 16)
 	if ANIM == "Walk" and TORSOVELOCITY > 1 then
 		RootJoint.C1 = Clerp(RootJoint.C1, ROOTC0 * CF(0, 0, 0.1 * COS(SINE / (WALKSPEEDVALUE/2))) * ANGLES(RAD(0), RAD(0), RAD(0)), 2 * (Humanoid.WalkSpeed / 16) / Animation_Speed)
@@ -1588,33 +1452,12 @@ while running do
 	end
 end
 
-for i = #connections, 1, -1 do
-    pcall(function()
-        connections[i]:Disconnect()
-    end)
-    connections[i] = nil
-end
-MOBILE_ACTION_PENDING = nil
-if sound then
-    sound:Stop()
-    sound:Destroy()
-end
-if ANIMATE and ANIMATE.Parent == nil then
-    ANIMATE.Parent = Character
-end
-if ArtificialHB then
-    ArtificialHB:Destroy()
-end
-if Effects then
-    Effects:Destroy()
-end
-if WEAPONGUI then
-    WEAPONGUI:Destroy()
-end
-_G.NDS_SERVER_ADMIN_UNLOAD = nil
-
 --//=================================\\
 --\\=================================//
+
+
+
+
 
 --//====================================================\\--
 --||			  		 END OF SCRIPT
