@@ -19,25 +19,36 @@ if not isfile("Server Admin Soundtrack.mp3") then
 --||  CREATED BY SHACKLUSTER; CONVERTER BY gOb (I don't take credits) --
 --\\====================================================//--
 
-Player = game.Players.LocalPlayer
-PlayerGui = Player.PlayerGui
+Player = game:GetService("Players").LocalPlayer
+PlayerGui = Player:WaitForChild("PlayerGui")
 Cam = workspace.CurrentCamera
-Backpack = Player.Backpack
-Character = Player.Character
-Humanoid = Character.Humanoid
-RootPart = Character["HumanoidRootPart"]
-Torso = Character["Torso"]
-Head = Character["Head"]
-RightArm = Character["Right Arm"]
-LeftArm = Character["Left Arm"]
-RightLeg = Character["Right Leg"]
-LeftLeg = Character["Left Leg"]
-RootJoint = RootPart["RootJoint"]
-Neck = Torso["Neck"]
-RightShoulder = Torso["Right Shoulder"]
-LeftShoulder = Torso["Left Shoulder"]
-RightHip = Torso["Right Hip"]
-LeftHip = Torso["Left Hip"]
+Backpack = Player:WaitForChild("Backpack")
+Character = Player.Character or Player.CharacterAdded:Wait()
+Humanoid = Character:WaitForChild("Humanoid", 10)
+RootPart = Character:WaitForChild("HumanoidRootPart", 10)
+Torso = Character:WaitForChild("Torso", 10)
+Head = Character:WaitForChild("Head", 10)
+RightArm = Character:WaitForChild("Right Arm", 10)
+LeftArm = Character:WaitForChild("Left Arm", 10)
+RightLeg = Character:WaitForChild("Right Leg", 10)
+LeftLeg = Character:WaitForChild("Left Leg", 10)
+
+if not (Humanoid and RootPart and Torso and Head and RightArm and LeftArm and RightLeg and LeftLeg) then
+	warn("Server Admin requires a fully loaded R6 character. Initialization stopped.")
+	return
+end
+
+RootJoint = RootPart:WaitForChild("RootJoint", 10)
+Neck = Torso:WaitForChild("Neck", 10)
+RightShoulder = Torso:WaitForChild("Right Shoulder", 10)
+LeftShoulder = Torso:WaitForChild("Left Shoulder", 10)
+RightHip = Torso:WaitForChild("Right Hip", 10)
+LeftHip = Torso:WaitForChild("Left Hip", 10)
+
+if not (RootJoint and Neck and RightShoulder and LeftShoulder and RightHip and LeftHip) then
+	warn("Server Admin could not find the required R6 joints. Initialization stopped.")
+	return
+end
 UserInputService = game:GetService("UserInputService")
 Mouse = Player:GetMouse()
 
@@ -1136,7 +1147,7 @@ local ATTACKS = {{"Switch ScreenBehaviour","m"},{";Fling","z",AOE,Fling},{";TpTo
 local GUIS = {}
 
 for i = 1, #ATTACKS do
-	local SKILLFRAME = CreateFrame(WEAPONGUI, 0.8, 2, UD2(1-(0.3*(SIZE/5)), 0, 1-((0.08*(SIZE/5))*i), 0), UD2(0.3*(SIZE/5), 0, 0.06*(SIZE/4), 0), C3(0,0,0), COLOR, "Skill Frame")
+	local SKILLFRAME = CreateFrame(WEAPONGUI, 0.8, 2, UD2(0.02, 0, 0.48 + (0.045 * i), 0), UD2(0.3*(SIZE/5), 0, 0.06*(SIZE/4), 0), C3(0,0,0), COLOR, "Skill Frame")
 	local SKILLTEXT = CreateLabel(SKILLFRAME, "["..ATTACKS[i][1].."]", COLOR, SIZE, SKILLFONT, 0, 2, 0, "Skill text")
 	SKILLTEXT.TextXAlignment = "Right"
 	local BUTTONDISPLAY = CreateLabel(SKILLFRAME, "["..string.upper(ATTACKS[i][2]).."]", COLOR, SIZE-1, SKILLFONT, 0, 2, 0, "Skill text")
@@ -1317,11 +1328,10 @@ while true do
 		Head.face.Texture = "rbxassetid://62682458"
 	end
 	Humanoid.Name = "ADMIN"
-	if INTRO == false and ATTACK == false then
+	if INTRO == false then
 		INTRO = true
-		coroutine.resume(coroutine.create(function()
-			IntroThing()
-		end))
+		RootJoint.C0 = ROOTC0
+		Rooted = false
 	end
 	if #SCREENS > 0 then
 		for E = 1, #SCREENS do
